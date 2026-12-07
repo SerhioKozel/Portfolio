@@ -5,18 +5,18 @@ import by.strimka.input.CsvReadError;
 import java.util.List;
 
 /**
- * Результат валидации: записи (только при отсутствии ошибок) и список ошибок.
+ * Результат проверки: записи команд, которые можно оценить, все ошибки и команды, исключённые из оценки.
+ * Команда исключается целиком, если хотя бы одна её строка содержит ошибку.
  */
-public record ValidationResult(List<PeriodRecord> records, List<CsvReadError> errors) {
-
-    // Compact-конструктор: копии списков защищают результат от изменения извне.
+public record ValidationResult(List<PeriodRecord> records, List<CsvReadError> errors, List<String> excludedTeams) {
 
     /**
-     * Копирует списки записей и ошибок, чтобы результат не менялся извне.
+     * Компактный конструктор: копии списков защищают результат от изменения извне.
      */
     public ValidationResult {
         records = List.copyOf(records);
         errors = List.copyOf(errors);
+        excludedTeams = List.copyOf(excludedTeams);
     }
 
     public boolean isValid() {

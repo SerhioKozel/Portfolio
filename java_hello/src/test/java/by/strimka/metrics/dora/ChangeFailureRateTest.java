@@ -1,9 +1,8 @@
 package by.strimka.metrics.dora;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import by.strimka.exception.InvalidInputException;
 import by.strimka.metrics.MetricLevel;
 import io.qameta.allure.Allure;
 import io.qameta.allure.Epic;
@@ -45,10 +44,24 @@ class ChangeFailureRateTest {
     }
 
     @Test
-    @DisplayName("Ноль релизов вызывает InvalidInputException")
-    void calculate_throwsInvalidInputException_whenReleasesIsZero() {
-        Allure.step("Act: ноль релизов вызывает InvalidInputException", step -> {
-            assertThrows(InvalidInputException.class, () -> calculator.calculate(0, 1));
+    @DisplayName("Ноль релизов и ноль сбоев дают 0 %")
+    void calculate_returnsZero_whenNoReleasesAndNoFailures() {
+        Allure.step("Act: ноль релизов и ноль сбоев дают 0 %", step -> {
+            double percent = calculator.calculate(0, 0);
+            Allure.step("Assert: 0 %", s -> {
+                assertEquals(0.0, percent);
+            });
+        });
+    }
+
+    @Test
+    @DisplayName("Сбои без релизов дают значение не определено (NaN)")
+    void calculate_returnsNaN_whenFailuresWithoutReleases() {
+        Allure.step("Act: сбой при нуле релизов — значение не определено", step -> {
+            double percent = calculator.calculate(0, 1);
+            Allure.step("Assert: NaN", s -> {
+                assertTrue(Double.isNaN(percent));
+            });
         });
     }
 }

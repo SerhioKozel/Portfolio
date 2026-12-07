@@ -2,6 +2,7 @@ package by.strimka.evaluation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import by.strimka.metrics.Metric;
@@ -61,6 +62,21 @@ class QualityResultTest {
 
     private static PeriodScore low(int month) {
         return month(month, 0, 0);
+    }
+
+    /**
+     * Месяц с одной неопределённой квалити-метрикой (например, closedTasks = 0 при ненулевых багах).
+     */
+    private static PeriodScore undefinedMonth(int month) {
+        List<Metric> metrics = new ArrayList<>();
+        for (MetricCode code : DORA) {
+            metrics.add(result(code, MetricLevel.PRO));
+        }
+        metrics.add(result(QUALITY.get(0), MetricLevel.UNDEFINED));
+        for (int i = 1; i < QUALITY.size(); i++) {
+            metrics.add(result(QUALITY.get(i), MetricLevel.PASSED));
+        }
+        return PeriodScore.of(2026, month, metrics);
     }
 
     private static QualityResult verdict(PeriodScore... months) {
@@ -152,6 +168,57 @@ class QualityResultTest {
             });
             Allure.step("Assert: команда выполнила требования", s -> {
                 assertTrue(verdict.passed());
+            });
+        });
+    }
+
+    @Test
+    @DisplayName("Месяц с неопределённой метрикой: вердикт «данных недостаточно», даже если остальные месяцы хороши")
+    void verdict_isNotEvaluated_whenMonthIsUndetermined() {
+        Allure.step("Act: один месяц не определён, остальные выполнены", step -> {
+            PeriodScore undetermined = undefinedMonth(10);
+            QualityResult result = verdict(good(9), undetermined, good(11));
+            Allure.step("Assert: месяц не рассчитан, вердикт NOT_EVALUATED, passed() = false", s -> {
+                assertFalse(undetermined.determined());
+                assertEquals(QualityResult.Verdict.NOT_EVALUATED, result.verdict());
+                assertFalse(result.passed());
+            });
+        });
+    }
+
+    @Test
+    @DisplayName("Веса выполненных метрик суммируются отдельно по DORA и качеству")
+    void of_sumsWeightsByCategory() {
+        Allure.step("Act: две DORA и две quality метрики выполнены", step -> {
+            PeriodScore score = PeriodScore.of(2026, 9, List.of(
+                    result(MetricCode.CHANGES_LEAD_TIME, MetricLevel.PRO),
+                    result(MetricCode.MTTR, MetricLevel.PRO),
+                    result(MetricCode.PROD_BUGS_SHARE, MetricLevel.PASSED),
+                    result(MetricCode.TEST_BUGS_SHARE, MetricLevel.PASSED)));
+            Allure.step("Assert: DORA 4 из 8, качество 2 из 4", s -> {
+                assertEquals(4, score.doraPassed());
+                assertEquals(2, score.qualityPassed());
+                assertEquals(8, score.doraTotal());
+                assertEquals(4, score.qualityTotal());
+            });
+        });
+    }
+
+    @Test
+    @DisplayName("Списки месяцев и метрик защищены копией и не меняются через аксессоры")
+    void results_useDefensiveCopies() {
+        Allure.step("Act: исходные списки очищаются после создания результатов", step -> {
+            List<PeriodScore> months = new ArrayList<>(List.of(good(9)));
+            QualityResult result = QualityResult.of(months);
+            List<Metric> metrics = new ArrayList<>(good(10).metrics());
+            PeriodScore score = PeriodScore.of(2026, 11, metrics);
+            months.clear();
+            metrics.clear();
+            Allure.step("Assert: копии полны, аксессоры не поддерживают изменение", s -> {
+                assertEquals(1, result.months().size());
+                assertEquals(8, score.metrics().size());
+                assertThrows(UnsupportedOperationException.class, () -> result.months().clear());
+                assertThrows(UnsupportedOperationException.class, () -> score.metrics().clear());
             });
         });
     }

@@ -15,13 +15,18 @@
 
         <log4j.version>2.26.1</log4j.version>
         <junit.version>6.1.3</junit.version>
-        <allure.java.version>2.35.1</allure.java.version>
+        <allure.java.version>3.0.1</allure.java.version>
         <aspectj.version>1.9.26</aspectj.version>
         <opencsv.version>5.12.0</opencsv.version>
         <jackson.version>2.22.4</jackson.version>
+        <spring-boot.version>4.0.10</spring-boot.version>
+        <springdoc.version>3.0.3</springdoc.version>
         <surefire.version>3.6.1</surefire.version>
         <jacoco.version>0.8.16</jacoco.version>
         <jfreechart.version>1.5.6</jfreechart.version>
+
+        <pitest.version>1.30.2</pitest.version>
+        <pitest.junit5.plugin.version>1.2.3</pitest.junit5.plugin.version>
 
         <argLine></argLine>
     </properties>
@@ -32,6 +37,24 @@
                 <groupId>org.junit</groupId>
                 <artifactId>junit-bom</artifactId>
                 <version>${junit.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Jackson 2 из CLI и Jackson 3 из Spring Boot 4 не пересекаются по пакетам.
+                 BOM Jackson 2 объявлен раньше Boot, чтобы версии core/annotations совпали с databind 2.22.4. -->
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -69,11 +92,58 @@
             <version>${jackson.version}</version>
         </dependency>
 
+        <!-- Boot 4 использует spring-boot-starter-webmvc вместо устаревшего spring-boot-starter-web.
+             Логирование остаётся на log4j2: стандартный стартер логирования исключён. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
             <scope>test</scope>
+        </dependency>
+
+        <!-- Spring Boot Test + MockMvc и тестовый HTTP-клиент. Моки не используются (D-05). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-logging</artifactId>
+                </exclusion>
+                <!-- D-05: моки не используются, поэтому Mockito в тестовом классе не нужен. -->
+                <exclusion>
+                    <groupId>org.mockito</groupId>
+                    <artifactId>mockito-core</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.mockito</groupId>
+                    <artifactId>mockito-junit-jupiter</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <dependency>
@@ -110,6 +180,23 @@
                         <version>${aspectj.version}</version>
                     </dependency>
                 </dependencies>
+            </plugin>
+
+            <!-- Сборка исполняемого jar REST-сервиса. Тесты и Checkstyle плагин не затрагивает. -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring-boot.version}</version>
+                <configuration>
+                    <mainClass>by.strimka.web.WebApplication</mainClass>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
 
             <plugin>
@@ -191,5 +278,59 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Мутационное тестирование (HW-2026-12-03, п. 9). Обычная сборка профиль не использует. -->
+        <profile>
+            <id>mutation</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-maven</artifactId>
+                        <version>${pitest.version}</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.pitest</groupId>
+                                <artifactId>pitest-junit5-plugin</artifactId>
+                                <version>${pitest.junit5.plugin.version}</version>
+                            </dependency>
+                        </dependencies>
+                        <configuration>
+                            <!-- Основной охват: бизнес-логика без web и report. -->
+                            <targetClasses>
+                                <param>by.strimka.metrics.*</param>
+                                <param>by.strimka.evaluation.*</param>
+                                <param>by.strimka.validation.*</param>
+                                <param>by.strimka.input.*</param>
+                                <param>by.strimka.utils.*</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>by.strimka.metrics.*Test</param>
+                                <param>by.strimka.evaluation.*Test</param>
+                                <param>by.strimka.validation.*Test</param>
+                                <param>by.strimka.input.*Test</param>
+                                <param>by.strimka.utils.*Test</param>
+                            </targetTests>
+                            <excludedGroups>
+                                <param>integration</param>
+                                <param>e2e</param>
+                            </excludedGroups>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                            <threads>4</threads>
+                            <timestampedReports>false</timestampedReports>
+                            <failWhenNoMutations>true</failWhenNoMutations>
+                            <!-- Порог убитых мутантов (включая непокрытые) и сила тестов (без непокрытых). -->
+                            <mutationThreshold>90</mutationThreshold>
+                            <testStrengthThreshold>95</testStrengthThreshold>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 
 </project>

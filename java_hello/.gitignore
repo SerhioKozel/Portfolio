@@ -1,0 +1,14 @@
+target/
+.idea/
+*.iml
+logs/
+.m2
+allure-report/
+public/
+samples/**/*-report.json
+cp.txt
+errors-actual.txt
+**/checkstyle-debug.log
+
+# Навыки OpenSpec генерируются командой `openspec update`
+.agents/skills/

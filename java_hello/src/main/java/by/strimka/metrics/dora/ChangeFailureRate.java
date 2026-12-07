@@ -12,11 +12,11 @@ public class ChangeFailureRate {
     private static final double OTHER_LIMIT = 10.0;
 
     /**
-     * Процент = неудачные релизы / все релизы × 100.
-     * Нулевой знаменатель отсекает валидатор; Utils.percent не даст рассчитать его молча.
+     * Процент = неудачные релизы / все релизы × 100. Нет релизов и нет сбоев дают 0 %;
+     * сбои без релизов дают NaN (не определено). Правило в {@link Utils#ratioPercent}.
      */
     public double calculate(double releases, double failures) {
-        return Utils.percent(failures, releases, "releases");
+        return Utils.ratioPercent(failures, releases);
     }
 
     // Границы включительные: ровно 3 % — PRO, ровно 10 % — OTHER.

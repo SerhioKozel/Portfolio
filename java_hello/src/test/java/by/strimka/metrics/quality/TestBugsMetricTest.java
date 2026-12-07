@@ -1,9 +1,8 @@
 package by.strimka.metrics.quality;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import by.strimka.exception.InvalidInputException;
 import by.strimka.metrics.MetricLevel;
 import io.qameta.allure.Allure;
 import io.qameta.allure.Epic;
@@ -48,11 +47,26 @@ class TestBugsMetricTest {
     }
 
     @Test
-    @DisplayName("Ноль закрытых задач вызывает InvalidInputException")
-    void value_throwsInvalidInputException_whenClosedTasksIsZero() {
-        Allure.step("Act: ноль закрытых задач вызывает InvalidInputException", step -> {
+    @DisplayName("Ноль закрытых задач: без багов значение 0 % и уровень PASSED")
+    void value_returnsZeroPercent_whenClosedTasksIsZeroAndNoBugs() {
+        Allure.step("Act: ноль закрытых задач и ноль багов дают 0 % и PASSED", step -> {
+            TestBugsMetric metric = new TestBugsMetric(0, 0);
+            Allure.step("Assert: значение 0 %, уровень PASSED", s -> {
+                assertEquals(0.0, metric.value());
+                assertEquals(MetricLevel.PASSED, metric.level());
+            });
+        });
+    }
+
+    @Test
+    @DisplayName("Ноль закрытых задач при ненулевых багах: значение не определено (UNDEFINED)")
+    void value_returnsUndefined_whenClosedTasksIsZeroWithBugs() {
+        Allure.step("Act: баги при нуле закрытых задач — значение не определено", step -> {
             TestBugsMetric metric = new TestBugsMetric(5, 0);
-            assertThrows(InvalidInputException.class, metric::value);
+            Allure.step("Assert: NaN, уровень UNDEFINED", s -> {
+                assertTrue(Double.isNaN(metric.value()));
+                assertEquals(MetricLevel.UNDEFINED, metric.level());
+            });
         });
     }
 }

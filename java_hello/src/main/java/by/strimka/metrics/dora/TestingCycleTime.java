@@ -12,11 +12,11 @@ public class TestingCycleTime {
     private static final double OTHER_LIMIT = 50.0;
 
     /**
-     * Процент = время тестирования / Lead Time × 100.
-     * Нулевой Lead Time отсекает валидатор.
+     * Процент = время тестирования / Lead Time × 100. Нулевой Lead Time без времени тестирования даёт 0 %,
+     * а время тестирования без Lead Time даёт NaN (не определено). Правило в {@link Utils#ratioPercent}.
      */
     public double calculate(double leadTimeHours, double testingTimeHours) {
-        return Utils.percent(testingTimeHours, leadTimeHours, "leadTime");
+        return Utils.ratioPercent(testingTimeHours, leadTimeHours);
     }
 
     // Границы включительные: ровно 30 % — PRO, ровно 50 % — OTHER.

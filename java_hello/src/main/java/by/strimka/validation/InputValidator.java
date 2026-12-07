@@ -2,6 +2,7 @@ package by.strimka.validation;
 
 import by.strimka.domain.Criticality;
 import by.strimka.domain.PeriodRecord;
+import by.strimka.exception.InvalidInputException;
 import by.strimka.input.CsvColumns;
 import by.strimka.input.CsvReadError;
 import by.strimka.input.CsvReadResult;
@@ -9,13 +10,18 @@ import by.strimka.input.CsvRow;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Проверка записей после разбора: обязательные поля, допустимые значения, диапазоны,
- * связи между полями и уникальность команды за период. Все ошибки собираются,
- * проверка не останавливается на первой.
+ * связи между полями и уникальность команды за период. Все ошибки собираются, проверка не останавливается
+ * на первой.
+ * Правило исключения: строка с ошибкой исключает из оценки команду этой строки целиком.
+ * Остальные команды проверяются и оцениваются. Строка без названия команды не относится ни к одной
+ * команде, поэтому результат пуст: это ошибка файла.
  */
 public final class InputValidator {
 
@@ -24,36 +30,72 @@ public final class InputValidator {
     private static final int MAX_MONTH = 12;
     private static final int MIN_YEAR = 2020;
     private static final int MAX_YEAR = 2100;
+    // Верхняя граница числовых полей метрик: отсеивает абсурдные значения и переполнение.
+    private static final double MAX_NUMERIC_VALUE = 1_000_000d;
 
     private InputValidator() {
     }
 
     /**
-     * Возвращает записи только при отсутствии ошибок: частично валидные данные в расчёт не попадают.
+     * Возвращает записи команд, которые можно оценить, все ошибки и список исключённых команд.
+     * Если есть строка без названия команды, записи пусты.
      */
     public static ValidationResult validate(CsvReadResult read) {
         List<CsvReadError> errors = new ArrayList<>(read.errors());
+        Set<Long> readErrorLines = linesWithErrors(read.errors());
+        Set<String> excluded = new LinkedHashSet<>();
+
+        boolean unattributed = false;
+        for (CsvRow row : read.rows()) {
+            if (row.getTeamName() == null) {
+                unattributed = true;
+            }
+        }
 
         for (CsvRow row : read.rows()) {
+            // Строка с ошибкой разбора уже описана в read.errors(): повторно её не проверяем, а команду исключаем.
+            if (readErrorLines.contains(row.getLineNumber())) {
+                if (row.getTeamName() != null) {
+                    excluded.add(row.getTeamName());
+                }
+                continue;
+            }
+            int before = errors.size();
             checkRow(row, errors);
+            if (errors.size() > before && row.getTeamName() != null) {
+                excluded.add(row.getTeamName());
+            }
         }
-        // Межстрочные проверки (дубликаты, согласованность команды) требуют видеть все строки сразу.
-        checkTeams(read.rows(), errors);
+        // Межстрочные проверки требуют видеть все строки сразу.
+        checkTeams(read.rows(), errors, excluded);
 
         // Сортировка по номеру строки, затем по колонке: ошибки выводятся в порядке файла.
         errors.sort(Comparator
                 .comparingLong(CsvReadError::line)
                 .thenComparingInt(error -> columnRank(error.column())));
 
-        if (!errors.isEmpty()) {
-            return new ValidationResult(List.of(), errors);
+        if (unattributed) {
+            return new ValidationResult(List.of(), errors, List.copyOf(excluded));
         }
-        // Все проверки пройдены, поэтому обязательные значения не null и распаковка в toRecord безопасна.
+        // Записи только команд без ошибок: команда с любой ошибкой в excluded целиком.
         List<PeriodRecord> records = new ArrayList<>();
         for (CsvRow row : read.rows()) {
-            records.add(toRecord(row));
+            if (!excluded.contains(row.getTeamName())) {
+                records.add(toRecord(row));
+            }
         }
-        return new ValidationResult(records, errors);
+        return new ValidationResult(records, errors, List.copyOf(excluded));
+    }
+
+    // Номера строк, в которых уже есть ошибка разбора (line = 0 — ошибка файла, строки не касается).
+    private static Set<Long> linesWithErrors(List<CsvReadError> errors) {
+        Set<Long> lines = new LinkedHashSet<>();
+        for (CsvReadError error : errors) {
+            if (error.line() > 0) {
+                lines.add(error.line());
+            }
+        }
+        return lines;
     }
 
     /**
@@ -109,54 +151,26 @@ public final class InputValidator {
     }
 
     /**
-     * Связи между полями. Нули в знаменателях проверяются здесь, поэтому расчёт метрик
-     * не получит деления на ноль. Логика «больше» проверяет, что доли не превышают 100 %.
+     * Связи между полями строки. Здесь проверяется только целостность: сбоев не может быть больше релизов.
+     * Нулевые знаменатели не проверяются: их значения определяет расчёт (см. Utils.ratioPercent).
+     * Доли багов относительно закрытых задач тоже не проверяются: доля больше 100 % законна.
      */
     private static void checkLogic(CsvRow row, long line, List<CsvReadError> errors) {
-        Integer closedTasks = row.getClosedTasks();
-
-        // closedTasks, leadTime, releases и сумма багов — знаменатели метрик. Ноль в них недопустим.
-        if (closedTasks != null && closedTasks == 0) {
-            errors.add(new CsvReadError(line, null,
-                    "closedTasks = 0, доли багов не рассчитываются"));
-        }
-        if (row.getLeadTime() != null && row.getLeadTime() == 0.0) {
-            errors.add(new CsvReadError(line, null,
-                    "leadTime = 0, Testing Cycle Time не рассчитывается"));
-        }
         Integer releases = row.getReleases();
-        if (releases != null && releases == 0) {
-            errors.add(new CsvReadError(line, null,
-                    "releases = 0, Change Failure Rate не рассчитывается"));
-        }
-        Integer prodBugs = row.getProdBugs();
-        Integer testBugs = row.getTestBugs();
-        if (prodBugs != null && testBugs != null && prodBugs + testBugs == 0) {
-            errors.add(new CsvReadError(line, null,
-                    "prodBugs и testBugs равны 0, протекание не рассчитывается"));
-        }
         Integer failures = row.getFailures();
         if (failures != null && releases != null && failures > releases) {
             errors.add(new CsvReadError(line, null, "failures больше releases"));
-        }
-        if (prodBugs != null && closedTasks != null && prodBugs > closedTasks) {
-            errors.add(new CsvReadError(line, null, "prodBugs больше closedTasks"));
-        }
-        if (testBugs != null && closedTasks != null && testBugs > closedTasks) {
-            errors.add(new CsvReadError(line, null, "testBugs больше closedTasks"));
         }
     }
 
     /**
      * Проверки между строками: одна команда не может иметь два набора данных за один месяц,
-     * а назначение и критичность команды должны совпадать во всех строках.
+     * а назначение и критичность одной команды должны совпадать во всех строках.
+     * Команда с нарушением исключается из оценки целиком.
      */
-    private static void checkTeams(List<CsvRow> rows, List<CsvReadError> errors) {
-        // byPeriod ищет дубликаты по ключу «команда|год|месяц».
-        // firstByTeam хранит первую строку команды для сверки назначения и критичности.
+    private static void checkTeams(List<CsvRow> rows, List<CsvReadError> errors, Set<String> excluded) {
         Map<String, CsvRow> byPeriod = new HashMap<>();
         Map<String, CsvRow> firstByTeam = new HashMap<>();
-
         for (CsvRow row : rows) {
             // Строки без ключевых полей пропускаем: пустые значения уже отмечены ошибкой.
             if (row.getTeamName() == null || row.getMonth() == null || row.getYear() == null) {
@@ -171,6 +185,7 @@ public final class InputValidator {
                     errors.add(new CsvReadError(row.getLineNumber(), null,
                             "дубликат команды «" + row.getTeamName() + "» за " + row.getMonth() + "/"
                                     + row.getYear() + " (впервые в строке " + earlier.getLineNumber() + ")"));
+                    excluded.add(row.getTeamName());
                     continue;
                 }
             }
@@ -184,12 +199,14 @@ public final class InputValidator {
                 errors.add(new CsvReadError(row.getLineNumber(), "purpose",
                         "у команды «" + row.getTeamName() + "» назначение отличается от строки "
                                 + first.getLineNumber()));
+                excluded.add(row.getTeamName());
             }
             if (row.getCriticality() != null && first.getCriticality() != null
                     && !row.getCriticality().equals(first.getCriticality())) {
                 errors.add(new CsvReadError(row.getLineNumber(), "criticality",
                         "у команды «" + row.getTeamName() + "» критичность отличается от строки "
                                 + first.getLineNumber()));
+                excluded.add(row.getTeamName());
             }
         }
     }
@@ -203,16 +220,21 @@ public final class InputValidator {
     }
 
     /**
-     * Перевод строки в доменную запись. orElseThrow безопасен: критичность уже проверена
-     * тем же набором допустимых значений.
+     * Перевод строки в доменную запись. Критичность уже проверена тем же набором допустимых
+     * значений, а поля без null проверены в checkRow; нарушение инварианта — внутренняя ошибка.
      */
     private static PeriodRecord toRecord(CsvRow row) {
+        String rawCriticality = row.getCriticality();
+        Criticality criticality = Criticality.fromCsv(rawCriticality)
+                .orElseThrow(() -> new InvalidInputException(
+                        "неизвестная критичность «" + rawCriticality + "» в строке "
+                                + row.getLineNumber()));
         return new PeriodRecord(
                 row.getYear(),
                 row.getMonth(),
                 row.getTeamName(),
                 row.getPurpose(),
-                Criticality.fromCsv(row.getCriticality()).orElseThrow(),
+                criticality,
                 row.getProdBugs(),
                 row.getClosedTasks(),
                 row.getTestBugs(),
@@ -234,11 +256,24 @@ public final class InputValidator {
     }
 
     /**
-     * Счётчики и время не могут быть отрицательными.
+     * Счётчики и время не могут быть отрицательными и не могут превышать верхнюю границу.
      */
     private static void checkNonNegative(Number value, long line, String column, List<CsvReadError> errors) {
-        if (value != null && value.doubleValue() < 0) {
+        if (value == null) {
+            return;
+        }
+        double numeric = value.doubleValue();
+        if (!Double.isFinite(numeric)) {
+            errors.add(new CsvReadError(line, column, "значение не является конечным числом"));
+            return;
+        }
+        if (numeric < 0) {
             errors.add(new CsvReadError(line, column, "значение не может быть отрицательным"));
+            return;
+        }
+        if (numeric > MAX_NUMERIC_VALUE) {
+            errors.add(new CsvReadError(line, column,
+                    "значение слишком большое: максимум " + (long) MAX_NUMERIC_VALUE + ", получено " + value));
         }
     }
 

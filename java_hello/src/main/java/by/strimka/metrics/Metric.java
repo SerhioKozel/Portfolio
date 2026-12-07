@@ -27,9 +27,9 @@ public record Metric(MetricCode code, Category category, int weight, MetricLevel
     }
 
     /**
-     * Метрика выполнена, если она не FAILED. Поэтому PRO, OTHER и PASSED засчитываются одинаково.
+     * Метрика выполнена, если её уровень PRO, OTHER или PASSED. FAILED и UNDEFINED не засчитываются.
      */
     public boolean passed() {
-        return level != MetricLevel.FAILED;
+        return level != MetricLevel.FAILED && level != MetricLevel.UNDEFINED;
     }
 }

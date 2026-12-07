@@ -5,7 +5,7 @@ import by.strimka.utils.Utils;
 
 /**
  * Базовый класс метрик качества. Общий алгоритм (проверка знаменателя, процент, сравнение
- * с порогом) находится здесь. Наследники задают только числитель, знаменатель, название и порог.
+ * с порогом) находится здесь. Наследники задают только числитель, знаменатель и порог.
  */
 public abstract class QualityMetric {
 
@@ -17,14 +17,9 @@ public abstract class QualityMetric {
     protected abstract double numerator();
 
     /**
-     * Знаменатель. Ноль здесь недопустим: валидатор входа должен его отсечь.
+     * Знаменатель. Ноль допустим: правило его обработки описано в {@link by.strimka.utils.Utils#ratioPercent}.
      */
     protected abstract double denominator();
-
-    /**
-     * Название знаменателя для сообщения об ошибке.
-     */
-    protected abstract String denominatorName();
 
     /**
      * Порог в процентах. Метрика выполнена, если значение строго меньше порога.
@@ -32,12 +27,10 @@ public abstract class QualityMetric {
     protected abstract double getSla();
 
     /**
-     * Процент = числитель / знаменатель × 100.
-     * Нулевой знаменатель — внутренняя ошибка: валидатор должен был его отсечь.
-     * Исключение лучше молчаливого NaN, который прошёл бы в отчёт незамеченным.
+     * Процент = числитель / знаменатель × 100. Может быть NaN, если значение не определено.
      */
     public final double value() {
-        return Utils.percent(numerator(), denominator(), denominatorName());
+        return Utils.ratioPercent(numerator(), denominator());
     }
 
     // Сравнение строгое: значение, равное порогу, не выполняет требование.
@@ -45,8 +38,13 @@ public abstract class QualityMetric {
 
     /**
      * Уровень метрики: PASSED, если значение строго меньше порога, иначе FAILED.
+     * Неопределённое или non-finite значение даёт UNDEFINED.
      */
     public final MetricLevel level() {
-        return value() < getSla() ? MetricLevel.PASSED : MetricLevel.FAILED;
+        double value = value();
+        if (!Double.isFinite(value)) {
+            return MetricLevel.UNDEFINED;
+        }
+        return value < getSla() ? MetricLevel.PASSED : MetricLevel.FAILED;
     }
 }

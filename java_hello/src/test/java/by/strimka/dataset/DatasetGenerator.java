@@ -1,5 +1,6 @@
 package by.strimka.dataset;
 
+import by.strimka.helpers.CsvFixtures;
 import java.util.Random;
 
 /**
@@ -13,8 +14,7 @@ import java.util.Random;
  */
 public final class DatasetGenerator {
 
-    static final String HEADER = "month;year;teamName;purpose;criticality;prodBugs;closedTasks;testBugs;"
-            + "testingTime;leadTime;changesLeadTime;releases;failures;mttr";
+    static final String HEADER = CsvFixtures.HEADER;
     static final int YEAR = 2026;
     static final int MIN_TEAMS = 5;
     static final int MAX_TEAMS = 8;

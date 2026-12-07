@@ -1,0 +1,150 @@
+stages:
+  - sast
+  - secret-detection
+  - lint
+  - test
+  - report
+  - publish
+
+include:
+  - template: Security/SAST.gitlab-ci.yml
+  - template: Security/Secret-Detection.gitlab-ci.yml
+
+# Пайплайн на push в ветку, у которой есть открытый MR, не создаётся: его заменяет MR-пайплайн.
+# Так один push не запускает два пайплайна с одинаковыми тестами.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+variables:
+  SECRET_DETECTION_ENABLED: 'true'
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+
+sast:
+  stage: sast
+  allow_failure: false
+
+semgrep-sast:
+  stage: sast
+  allow_failure: false
+  # Шаблон GitLab запускает сканер только в branch-пайплайне, если не задан
+  # AST_ENABLE_MR_PIPELINES. Правила переопределены, чтобы скан был и в MR.
+  rules:
+    - if: $SAST_DISABLED == 'true' || $SAST_DISABLED == '1'
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+secret_detection:
+  stage: secret-detection
+  rules:
+    - if: $SECRET_DETECTION_DISABLED == 'true' || $SECRET_DETECTION_DISABLED == '1'
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+# Отдельная джоба линтера: Checkstyle (main и тесты) запускается в фазе validate.
+# Отчёт target/checkstyle-result.xml сохраняется артефактом даже при провале.
+checkstyle:
+  stage: lint
+  image: maven:3.9-eclipse-temurin-25
+  cache:
+    key: "$CI_COMMIT_REF_SLUG"
+    paths:
+      - .m2/repository/
+  script:
+    - mvn --batch-mode validate
+  artifacts:
+    when: always
+    paths:
+      - target/checkstyle-result.xml
+    expire_in: 1 week
+
+.maven-test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-25
+  cache:
+    key: "$CI_COMMIT_REF_SLUG"
+    paths:
+      - .m2/repository/
+  artifacts:
+    when: always
+    paths:
+      - target/surefire-reports/
+      - target/allure-results/
+      - logs/
+    reports:
+      junit: target/surefire-reports/TEST-*.xml
+    expire_in: 1 week
+
+# Быстрый фидбэк на push в ветку без MR. На default-ветке и в MR-пайплайне не запускаются:
+# там работает all-tests, и повторный прогон удвоил бы отчёт.
+# Jacoco в этих джобах пропускаем, порог покрытия считается только в полном прогоне.
+unit-tests:
+  extends: .maven-test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
+  script:
+    - mvn --batch-mode test -Dgroups=unit -Djacoco.skip=true
+
+integration-tests:
+  extends: .maven-test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
+  script:
+    - mvn --batch-mode test -Dgroups=integration -Djacoco.skip=true
+
+# Полный прогон на MR и в default-ветке: все теги (включая e2e), порог покрытия Jacoco, отчёт Allure.
+all-tests:
+  extends: .maven-test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - mvn --batch-mode test
+  artifacts:
+    when: always
+    paths:
+      - target/surefire-reports/
+      - target/allure-results/
+      - target/site/jacoco/
+      - logs/
+    reports:
+      junit: target/surefire-reports/TEST-*.xml
+    expire_in: 1 week
+
+allure-report:
+  stage: report
+  image: node:22
+  when: always
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  needs:
+    - job: all-tests
+      artifacts: true
+  script:
+    - npx --yes allure@3.33.0 generate target/allure-results
+  artifacts:
+    when: always
+    paths:
+      - allure-report/
+    expire_in: 2 weeks
+
+pages:
+  stage: publish
+  needs:
+    - job: allure-report
+      artifacts: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: always
+  script:
+    - mkdir -p public
+    - cp -r allure-report/. public/
+  artifacts:
+    paths:
+      - public

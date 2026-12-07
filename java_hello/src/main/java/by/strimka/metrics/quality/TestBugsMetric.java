@@ -31,11 +31,6 @@ public class TestBugsMetric extends QualityMetric {
     }
 
     @Override
-    protected String denominatorName() {
-        return "количество закрытых задач";
-    }
-
-    @Override
     protected double getSla() {
         return TEST_BUGS_SLA;
     }

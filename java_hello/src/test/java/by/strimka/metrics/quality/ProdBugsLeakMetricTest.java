@@ -1,9 +1,7 @@
 package by.strimka.metrics.quality;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import by.strimka.exception.InvalidInputException;
 import by.strimka.metrics.MetricLevel;
 import io.qameta.allure.Allure;
 import io.qameta.allure.Epic;
@@ -62,11 +60,14 @@ class ProdBugsLeakMetricTest {
     }
 
     @Test
-    @DisplayName("Отсутствие багов вызывает InvalidInputException")
-    void value_throwsInvalidInputException_whenNoBugs() {
-        Allure.step("Act: отсутствие багов вызывает InvalidInputException", step -> {
+    @DisplayName("Нет багов ни на проде, ни в тестировании: протекание 0 % и уровень PASSED")
+    void value_returnsZeroPercent_whenNoBugs() {
+        Allure.step("Act: нет багов — протекание 0 % и PASSED", step -> {
             ProdBugsLeakMetric metric = new ProdBugsLeakMetric(0, 0);
-            assertThrows(InvalidInputException.class, metric::value);
+            Allure.step("Assert: значение 0 %, уровень PASSED", s -> {
+                assertEquals(0.0, metric.value());
+                assertEquals(MetricLevel.PASSED, metric.level());
+            });
         });
     }
 }

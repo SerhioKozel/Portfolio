@@ -26,6 +26,9 @@ public final class CsvReader {
     // Регулярное выражение нужно, потому что Double.parseDouble принимает 200d, 1f, 0x1p3, 1e3, +5, NaN.
     private static final Pattern DECIMAL = Pattern.compile("-?\\d+(\\.\\d+)?");
 
+    // Integer.valueOf принимает знак «+», но форма целых в CSV должна совпадать с формой дробных.
+    private static final Pattern INTEGER = Pattern.compile("-?\\d+");
+
     private CsvReader() {
     }
 
@@ -69,12 +72,10 @@ public final class CsvReader {
                 if (values.length != header.length) {
                     errors.add(new CsvReadError(line, null,
                             "ожидалось полей " + header.length + ", получено " + values.length));
-                    continue;
                 }
-                CsvRow row = toRow(line, values, index, errors);
-                if (row != null) {
-                    rows.add(row);
-                }
+                // Строка с ошибкой тоже попадает в rows: валидатор исключит её команду из оценки.
+                // Недостающие поля становятся null, лишние игнорируются по именам колонок.
+                rows.add(toRow(line, values, index, errors));
             }
         }
         return new CsvReadResult(rows, errors);
@@ -84,7 +85,8 @@ public final class CsvReader {
      * Читает следующую запись. Ошибка значения уровня записи (CsvValidationException) записывается
      * в список ошибок, и чтение продолжается со следующей записи.
      * Незакрытая кавычка (CsvMalformedLineException) записывается как ошибка, после чего возвращается null:
-     * OpenCSV не даёт продолжить разбор после неё, поэтому остаток файла не читается.
+     * OpenCSV возвращает обрывок записи и снова выбрасывает исключение, поэтому надёжно дочитать
+     * файл нельзя — чтение прекращается.
      */
     private static String[] nextRecord(CSVReader csv, List<CsvReadError> errors) throws IOException {
         while (true) {
@@ -123,31 +125,30 @@ public final class CsvReader {
     }
 
     /**
-     * Превращает значения строки в CsvRow. Возвращает null, если в строке есть ошибки.
-     * Сами ошибки уже добавлены в errors.
+     * Превращает значения строки в CsvRow. Строка возвращается всегда: поля с ошибкой равны null,
+     * сами ошибки уже добавлены в errors.
      */
     private static CsvRow toRow(long line, String[] values, Map<String, Integer> index,
                                 List<CsvReadError> errors) {
-        // Ошибки строки собираем отдельно: если их нет, строка попадает в результат, иначе null.
+        // Ошибки строки собираем отдельно, затем добавляем в общий список.
         List<CsvReadError> rowErrors = new ArrayList<>();
-        CsvRow row = new CsvRow();
-        row.setLineNumber(line);
-        row.setTeamName(text(values, index, "teamName"));
-        row.setPurpose(text(values, index, "purpose"));
-        row.setCriticality(text(values, index, "criticality"));
-        row.setMonth(integer(line, values, index, "month", rowErrors));
-        row.setYear(integer(line, values, index, "year", rowErrors));
-        row.setProdBugs(integer(line, values, index, "prodBugs", rowErrors));
-        row.setClosedTasks(integer(line, values, index, "closedTasks", rowErrors));
-        row.setTestBugs(integer(line, values, index, "testBugs", rowErrors));
-        row.setTestingTime(decimal(line, values, index, "testingTime", rowErrors));
-        row.setLeadTime(decimal(line, values, index, "leadTime", rowErrors));
-        row.setChangesLeadTime(decimal(line, values, index, "changesLeadTime", rowErrors));
-        row.setReleases(integer(line, values, index, "releases", rowErrors));
-        row.setFailures(integer(line, values, index, "failures", rowErrors));
-        row.setMttr(decimal(line, values, index, "mttr", rowErrors));
+        String teamName = text(values, index, "teamName");
+        String purpose = text(values, index, "purpose");
+        String criticality = text(values, index, "criticality");
+        Integer month = integer(line, values, index, "month", rowErrors);
+        Integer year = integer(line, values, index, "year", rowErrors);
+        Integer prodBugs = integer(line, values, index, "prodBugs", rowErrors);
+        Integer closedTasks = integer(line, values, index, "closedTasks", rowErrors);
+        Integer testBugs = integer(line, values, index, "testBugs", rowErrors);
+        Double testingTime = decimal(line, values, index, "testingTime", rowErrors);
+        Double leadTime = decimal(line, values, index, "leadTime", rowErrors);
+        Double changesLeadTime = decimal(line, values, index, "changesLeadTime", rowErrors);
+        Integer releases = integer(line, values, index, "releases", rowErrors);
+        Integer failures = integer(line, values, index, "failures", rowErrors);
+        Double mttr = decimal(line, values, index, "mttr", rowErrors);
         errors.addAll(rowErrors);
-        return rowErrors.isEmpty() ? row : null;
+        return new CsvRow(line, teamName, purpose, criticality, month, year, prodBugs, closedTasks,
+                testBugs, testingTime, leadTime, changesLeadTime, releases, failures, mttr);
     }
 
     /**
@@ -155,7 +156,11 @@ public final class CsvReader {
      * отсутствующее значение обрабатывает валидатор.
      */
     private static String text(String[] values, Map<String, Integer> index, String column) {
-        String raw = values[index.get(column)].trim();
+        int position = index.get(column);
+        if (position >= values.length) {
+            return null;
+        }
+        String raw = values[position].trim();
         return raw.isEmpty() ? null : raw;
     }
 
@@ -166,6 +171,11 @@ public final class CsvReader {
                                    String column, List<CsvReadError> errors) {
         String raw = text(values, index, column);
         if (raw == null) {
+            return null;
+        }
+        if (!INTEGER.matcher(raw).matches()) {
+            errors.add(new CsvReadError(line, column,
+                    "ожидалось целое число, получено «" + raw + "»"));
             return null;
         }
         try {

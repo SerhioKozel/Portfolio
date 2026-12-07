@@ -8,6 +8,7 @@ import by.strimka.report.QualityReport;
 import by.strimka.report.TeamReport;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -41,6 +42,21 @@ public final class ConsoleRenderer {
     }
 
     /**
+     * Выводит ошибки при частичном отчёте: отчёт создан, но часть команд не оценена.
+     */
+    public static void printPartialErrors(List<CsvReadError> errors, List<String> excludedTeams) {
+        StringBuilder text = new StringBuilder();
+        for (CsvReadError error : errors) {
+            text.append(formatError(error)).append('\n');
+        }
+        text.append("Найдено ошибок: ").append(errors.size())
+                .append(". Отчёт неполный: не оценены команды ")
+                .append(excludedTeams.stream().map(team -> "«" + team + "»").collect(Collectors.joining(", ")))
+                .append('.');
+        log.error(text.toString());
+    }
+
+    /**
      * Формат: «строка N, колонка «X»: сообщение». Ошибки уровня файла (line = 0) — с префиксом «файл».
      */
     static String formatError(CsvReadError error) {
@@ -60,14 +76,19 @@ public final class ConsoleRenderer {
     static String renderReport(QualityReport report) {
         StringBuilder text = new StringBuilder();
         int failed = 0;
+        int notEvaluated = 0;
         for (TeamReport entry : report.entries()) {
             TeamReport.Team team = entry.team();
             TeamReport.Result result = entry.result();
-            String verdict = "PASSED".equals(result.verdict())
-                    ? "выполнила требования качества"
-                    : "не выполнила требования качества";
-            // Счётчик непрошедших команд для итоговой строки.
-            if (!"PASSED".equals(result.verdict())) {
+            String verdict = switch (result.verdict()) {
+                case "PASSED" -> "выполнила требования качества";
+                case "NOT_EVALUATED" -> "данных недостаточно";
+                default -> "не выполнила требования качества";
+            };
+            // Счётчики для итоговой строки: не выполнившие и не оценённые команды.
+            if ("NOT_EVALUATED".equals(result.verdict())) {
+                notEvaluated++;
+            } else if (!"PASSED".equals(result.verdict())) {
                 failed++;
             }
             text.append("Команда «").append(team.name()).append("» (")
@@ -75,18 +96,25 @@ public final class ConsoleRenderer {
                     .append(verdict).append('\n');
             for (MonthReport month : result.months()) {
                 // %n — системный перевод строки. %% выводит знак процента.
-                text.append(String.format(Locale.ROOT, "  %04d-%02d: %.2f %%%n",
-                        month.year(), month.month(), month.percent()));
+                String percent = month.percent() == null
+                        ? "не определено" : String.format(Locale.ROOT, "%.2f %%", month.percent());
+                text.append(String.format(Locale.ROOT, "  %04d-%02d: %s%n",
+                        month.year(), month.month(), percent));
                 for (MetricReport metric : month.metrics()) {
                     String title = MetricCode.valueOf(metric.name()).title();
-                    text.append(String.format(Locale.ROOT, "      %s: %s (%.2f)%n",
-                            title, metric.level(), metric.value()));
+                    String value = metric.value() == null
+                            ? "не определено" : String.format(Locale.ROOT, "%.2f", metric.value());
+                    text.append(String.format(Locale.ROOT, "      %s: %s (%s)%n",
+                            title, metric.level(), value));
                 }
             }
             text.append("  ниже 50 %: ").append(result.monthsBelowFifty()).append('\n');
         }
         text.append("Итог: команд ").append(report.entries().size())
                 .append(", не выполнили: ").append(failed);
+        if (notEvaluated > 0) {
+            text.append(", данных недостаточно: ").append(notEvaluated);
+        }
         return text.toString();
     }
 }

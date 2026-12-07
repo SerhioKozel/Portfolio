@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import by.strimka.evaluation.QualityEntry;
 import by.strimka.evaluation.TeamEvaluator;
+import by.strimka.helpers.TestTimeouts;
 import by.strimka.input.CsvReadResult;
 import by.strimka.input.CsvReader;
 import by.strimka.validation.InputValidator;
 import by.strimka.validation.ValidationResult;
 import io.qameta.allure.Allure;
+import io.qameta.allure.AttachmentOptions;
 import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
 import java.io.IOException;
@@ -36,7 +38,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  * Проверяет генератор и графики: сгенерированные данные проходят тот же пайплайн, что и реальный CSV,
  * а для каждой команды появляется свой PNG. Файлы кладутся в target/, чтобы их можно было открыть после прогона.
  */
-@Tag("component")
+@Tag("integration")
 @Epic("Калькулятор качества")
 @Feature("Датасет и графики")
 class DatasetAndChartsTest {
@@ -44,7 +46,7 @@ class DatasetAndChartsTest {
     private static final long SEED = 42L;
     private static final Path DATASET_DIR = Path.of("target", "dataset");
     private static final Path CHARTS_DIR = Path.of("target", "charts");
-    private static final long TIMEOUT_SECONDS = 30;
+    private static final long TIMEOUT_SECONDS = TestTimeouts.HANG_GUARD.toSeconds();
 
     @ParameterizedTest(name = "{0} команд: год проходит валидацию")
     @ValueSource(ints = {5, 8})
@@ -81,7 +83,10 @@ class DatasetAndChartsTest {
         Files.writeString(DATASET_DIR.resolve("quality-2026.csv"), csv);
         Files.createDirectories(CHARTS_DIR);
 
-        List<QualityEntry> entries = TeamEvaluator.evaluateAll(validate(csv).records());
+        List<QualityEntry> entries;
+        try (TeamEvaluator evaluator = new TeamEvaluator()) {
+            entries = evaluator.evaluateAll(validate(csv).records());
+        }
         renderConcurrently(entries);
         for (QualityEntry entry : entries) {
             attachChart(CHARTS_DIR.resolve(entry.team().name() + ".png"));
@@ -132,7 +137,8 @@ class DatasetAndChartsTest {
     // Allure читает вложения из target/allure-results, а этот каталог уже уходит в CI-артефакты и на Pages.
     private static void attachChart(Path png) {
         try (InputStream content = Files.newInputStream(png)) {
-            Allure.addAttachment(png.getFileName().toString(), "image/png", content, "png");
+            Allure.attachment(png.getFileName().toString(), "image/png", content,
+                    AttachmentOptions.withFileExtension("png"));
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }

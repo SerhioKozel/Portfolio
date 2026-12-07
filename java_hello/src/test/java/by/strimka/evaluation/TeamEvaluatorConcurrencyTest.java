@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import by.strimka.domain.PeriodRecord;
+import by.strimka.helpers.CsvFixtures;
+import by.strimka.helpers.TestTimeouts;
 import by.strimka.input.CsvReadResult;
 import by.strimka.input.CsvReader;
 import by.strimka.validation.InputValidator;
@@ -31,37 +33,41 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Проверяет, что расчёт не зависит от потока, в котором он выполняется.
- * Эталон считается однопоточно. Потоки стартуют одновременно через CountDownLatch,
+ * Эталон считается одним вызовом из тестового потока до параллельного запуска.
+ * Потоки стартуют одновременно через CountDownLatch,
  * иначе они могут отработать по очереди и гонки не будет.
  * Тест показывает стабильность результата на этих данных. Он не доказывает потокобезопасность в общем случае.
  */
-@Tag("component")
+@Tag("integration")
 @Epic("Калькулятор качества")
 @Feature("Расчёт вердикта")
 class TeamEvaluatorConcurrencyTest {
 
     private static final int THREADS = 8;
     private static final int CALLS_PER_THREAD = 4;
-    private static final long TIMEOUT_SECONDS = 30;
+    private static final long TIMEOUT_SECONDS = TestTimeouts.HANG_GUARD.toSeconds();
 
     @Test
     @DisplayName("Параллельные вызовы evaluateAll дают тот же результат, что однопоточный расчёт")
     void evaluateAll_returnsSameResult_fromManyThreads() {
         List<PeriodRecord> records = loadRecords();
-        List<QualityEntry> expected = TeamEvaluator.evaluateAll(records);
-        Allure.step("Act: параллельные вызовы evaluateAll стартуют одновременно", step -> {
-            List<List<QualityEntry>> results = evaluateConcurrently(records);
-            Allure.step("Assert: каждый результат равен однопоточному эталону", s -> {
-                for (List<QualityEntry> result : results) {
-                    assertEquals(expected, result);
-                }
+        // Один экземпляр на все потоки: проверяем, что общий пул не искажает результат.
+        try (TeamEvaluator evaluator = new TeamEvaluator()) {
+            List<QualityEntry> expected = evaluator.evaluateAll(records);
+            Allure.step("Act: параллельные вызовы evaluateAll стартуют одновременно", step -> {
+                List<List<QualityEntry>> results = evaluateConcurrently(evaluator, records);
+                Allure.step("Assert: каждый результат равен однопоточному эталону", s -> {
+                    for (List<QualityEntry> result : results) {
+                        assertEquals(expected, result);
+                    }
+                });
             });
-        });
+        }
     }
 
     // Возвращает результаты всех параллельных вызовов. Исключения оборачиваем, потому что лямбды Allure.step
     // не объявляют checked-исключений.
-    private static List<List<QualityEntry>> evaluateConcurrently(List<PeriodRecord> records) {
+    private static List<List<QualityEntry>> evaluateConcurrently(TeamEvaluator evaluator, List<PeriodRecord> records) {
         ExecutorService pool = Executors.newFixedThreadPool(THREADS);
         try {
             CountDownLatch startGate = new CountDownLatch(1);
@@ -69,7 +75,7 @@ class TeamEvaluatorConcurrencyTest {
             for (int i = 0; i < THREADS * CALLS_PER_THREAD; i++) {
                 futures.add(pool.submit(() -> {
                     startGate.await();
-                    return TeamEvaluator.evaluateAll(records);
+                    return evaluator.evaluateAll(records);
                 }));
             }
             // Все задачи уже в очереди: отпускаем их одновременно.
@@ -97,9 +103,7 @@ class TeamEvaluatorConcurrencyTest {
             assertTrue(Files.exists(samplePath),
                     "нет файла " + samplePath.toAbsolutePath() + ": тест должен запускаться из корня проекта");
             String sample = Files.readString(samplePath).strip();
-            String bad = "9;2026;Bad;Тест;BestEfforts;50;100;90;900;1000;200;10;5;3000\n"
-                    + "10;2026;Bad;Тест;BestEfforts;50;100;90;900;1000;200;10;5;3000\n"
-                    + "11;2026;Bad;Тест;BestEfforts;50;100;90;900;1000;200;10;5;3000";
+            String bad = CsvFixtures.badRow(9) + "\n" + CsvFixtures.badRow(10) + "\n" + CsvFixtures.badRow(11);
             CsvReadResult read = CsvReader.read(new StringReader(sample + "\n" + bad));
             ValidationResult validation = InputValidator.validate(read);
             assertTrue(validation.errors().isEmpty(), "входные данные для теста должны быть валидны");

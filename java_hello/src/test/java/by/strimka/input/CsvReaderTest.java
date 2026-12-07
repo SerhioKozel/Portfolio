@@ -1,8 +1,10 @@
 package by.strimka.input;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import by.strimka.helpers.CsvFixtures;
 import io.qameta.allure.Allure;
 import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
@@ -14,14 +16,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Tag("component")
+@Tag("integration")
 @Epic("Калькулятор качества")
 @Feature("Разбор CSV")
 class CsvReaderTest {
 
-    static final String HEADER = "month;year;teamName;purpose;criticality;prodBugs;closedTasks;testBugs;"
-            + "testingTime;leadTime;changesLeadTime;releases;failures;mttr";
-    static final String ROW = "9;2026;Payments;Платежи;BestEfforts;5;100;30;200;1000;50;40;1;30";
+    static final String HEADER = CsvFixtures.HEADER;
+    static final String ROW = CsvFixtures.VALID_ROW;
 
     // Лямбды Allure.step не объявляют checked-исключений, поэтому IOException оборачиваем здесь.
     static CsvReadResult read(String text) {
@@ -43,6 +44,7 @@ class CsvReaderTest {
             });
             Allure.step("Assert: значения полей соответствуют строке", s -> {
                 CsvRow row = result.rows().get(0);
+                assertEquals(2, row.getLineNumber());
                 assertEquals("Payments", row.getTeamName());
                 assertEquals(9, row.getMonth());
                 assertEquals(5, row.getProdBugs());
@@ -135,6 +137,7 @@ class CsvReaderTest {
                 assertEquals(1, result.errors().size());
                 assertEquals(new CsvReadError(2, "testingTime", "используйте точку, получено «200,5»"),
                         result.errors().get(0));
+                assertNull(result.rows().get(0).getTestingTime());
             });
         });
     }
@@ -165,13 +168,17 @@ class CsvReaderTest {
     }
 
     @Test
-    @DisplayName("Лишнее поле в строке — ошибка с номером строки и числом полей")
-    void read_reportsWrongFieldCount() {
+    @DisplayName("Лишнее поле в строке — ошибка и строка с именем команды в результате")
+    void read_reportsWrongFieldCount_andKeepsRow() {
         Allure.step("Act: лишнее поле в строке — ошибка с номером строки и числом полей", step -> {
             CsvReadResult result = read(HEADER + "\n" + ROW + ";extra");
             Allure.step("Assert: строка 2, ожидалось 14 полей, получено 15", s -> {
                 assertEquals(new CsvReadError(2, null, "ожидалось полей 14, получено 15"),
                         result.errors().get(0));
+            });
+            Allure.step("Assert: строка осталась в rows, команда Payments сохранена", s -> {
+                assertEquals(1, result.rows().size());
+                assertEquals("Payments", result.rows().get(0).getTeamName());
             });
         });
     }
@@ -200,6 +207,22 @@ class CsvReaderTest {
     }
 
     @Test
+    @DisplayName("После незакрытой кавычки корректная строка не попадает в результат")
+    void read_doesNotReadRowsAfterUnclosedQuote() {
+        Allure.step("Act: незакрытая кавычка и корректная строка после неё", step -> {
+            String bad = "9;2026;\"Payments;Платежи;BestEfforts;5;100;30;200;1000;50;40;1;30";
+            CsvReadResult result = read(HEADER + "\n" + bad + "\n" + ROW);
+            Allure.step("Assert: одна ошибка «незакрытые кавычки»", s -> {
+                assertEquals(1, result.errors().size());
+                assertEquals("незакрытые кавычки", result.errors().get(0).message());
+            });
+            Allure.step("Assert: строк после ошибки нет", s -> {
+                assertTrue(result.rows().isEmpty());
+            });
+        });
+    }
+
+    @Test
     @DisplayName("Формы Double.parseDouble, не являющиеся десятичным числом, отвергаются с номером строки и колонки")
     void read_rejectsNonDecimalNumberForms() {
         Allure.step("Act: суффикс d, шестнадцатеричная запись, знак плюс, экспонента и NaN отвергаются", step -> {
@@ -209,8 +232,104 @@ class CsvReaderTest {
                 Allure.step("Assert: одна ошибка для значения «" + value + "»", s -> {
                     assertEquals(List.of(new CsvReadError(2, "testingTime",
                             "ожидалось число, получено «" + value + "»")), result.errors());
+                    assertNull(result.rows().get(0).getTestingTime());
                 });
             }
+        });
+    }
+
+    @Test
+    @DisplayName("Знак плюс в целом поле отвергается с номером строки и колонки")
+    void read_rejectsPlusInInteger() {
+        Allure.step("Act: знак плюс в колонке month", step -> {
+            String row = "+5;2026;Payments;Платежи;BestEfforts;5;100;30;200;1000;50;40;1;30";
+            CsvReadResult result = read(HEADER + "\n" + row);
+            Allure.step("Assert: одна ошибка для значения «+5»", s -> {
+                assertEquals(List.of(new CsvReadError(2, "month",
+                        "ожидалось целое число, получено «+5»")), result.errors());
+                assertNull(result.rows().get(0).getMonth());
+            });
+        });
+    }
+
+    @Test
+    @DisplayName("Недостающее последнее поле — ошибка и null в колонке")
+    void read_reportsMissingTrailingField_asNull() {
+        Allure.step("Act: строка без последней колонки mttr", step -> {
+            String shortRow = ROW.substring(0, ROW.lastIndexOf(';'));
+            CsvReadResult result = read(HEADER + "\n" + shortRow);
+            Allure.step("Assert: только ошибка числа полей и mttr = null", s -> {
+                assertEquals(List.of(new CsvReadError(2, null, "ожидалось полей 14, получено 13")),
+                        result.errors());
+                assertNull(result.rows().get(0).getMttr());
+            });
+        });
+    }
+
+    @Test
+    @DisplayName("Отсутствующие числовые колонки остаются null")
+    void read_leavesMissingNumericColumns_asNull() {
+        Allure.step("Act: строка только из пяти текстовых колонок", step -> {
+            CsvReadResult result = read(HEADER + "\n9;2026;Payments;Платежи;BestEfforts");
+            Allure.step("Assert: все числовые поля null, ошибка числа полей одна", s -> {
+                assertEquals(List.of(new CsvReadError(2, null, "ожидалось полей 14, получено 5")),
+                        result.errors());
+                CsvRow row = result.rows().get(0);
+                assertNull(row.getProdBugs());
+                assertNull(row.getClosedTasks());
+                assertNull(row.getTestBugs());
+                assertNull(row.getTestingTime());
+                assertNull(row.getLeadTime());
+                assertNull(row.getChangesLeadTime());
+                assertNull(row.getReleases());
+                assertNull(row.getFailures());
+                assertNull(row.getMttr());
+            });
+        });
+    }
+
+    @Test
+    @DisplayName("Пустая строка в данных пропускается без ошибки")
+    void read_skipsBlankLine() {
+        Allure.step("Act: пустая строка между заголовком и данными", step -> {
+            CsvReadResult result = read(HEADER + "\n\n" + ROW);
+            Allure.step("Assert: ошибок нет, строка одна", s -> {
+                assertTrue(result.errors().isEmpty());
+                assertEquals(1, result.rows().size());
+            });
+        });
+    }
+
+    @Test
+    @DisplayName("Слишком длинное дробное число — ошибка «ожидалось конечное число»")
+    void read_rejectsInfiniteDecimal() {
+        Allure.step("Act: testingTime из 400 девяток", step -> {
+            String huge = "9".repeat(400);
+            String row = "9;2026;Payments;Платежи;BestEfforts;5;100;30;"
+                    + huge + ";1000;50;40;1;30";
+            CsvReadResult result = read(HEADER + "\n" + row);
+            Allure.step("Assert: ошибка конечного числа и null", s -> {
+                assertEquals(1, result.errors().size());
+                assertEquals("ожидалось конечное число, получено «" + huge + "»",
+                        result.errors().get(0).message());
+                assertNull(result.rows().get(0).getTestingTime());
+            });
+        });
+    }
+
+    @Test
+    @DisplayName("Слишком длинное целое число — ошибка «ожидалось целое число»")
+    void read_rejectsIntegerOverflow() {
+        Allure.step("Act: month из 20 девяток", step -> {
+            String huge = "9".repeat(20);
+            String row = huge + ";2026;Payments;Платежи;BestEfforts;5;100;30;200;1000;50;40;1;30";
+            CsvReadResult result = read(HEADER + "\n" + row);
+            Allure.step("Assert: ошибка целого числа и null", s -> {
+                assertEquals(1, result.errors().size());
+                assertEquals("ожидалось целое число, получено «" + huge + "»",
+                        result.errors().get(0).message());
+                assertNull(result.rows().get(0).getMonth());
+            });
         });
     }
 

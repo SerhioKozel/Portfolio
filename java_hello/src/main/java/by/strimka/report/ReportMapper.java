@@ -15,10 +15,6 @@ import java.util.List;
  */
 public final class ReportMapper {
 
-    // Значения вердикта в отчёте.
-    private static final String PASSED_VERDICT = "PASSED";
-    private static final String FAILED_VERDICT = "FAILED";
-
     private ReportMapper() {
     }
 
@@ -48,7 +44,7 @@ public final class ReportMapper {
         TeamReport.Result result = new TeamReport.Result(
                 months,
                 quality.monthsBelowFifty(),
-                quality.passed() ? PASSED_VERDICT : FAILED_VERDICT);
+                quality.verdict().name());
         return new TeamReport(team, result);
     }
 
@@ -73,8 +69,12 @@ public final class ReportMapper {
     /**
      * Округление только для вывода. Сравнения в расчёте выполняются по сырым значениям.
      * Возвращается BigDecimal, чтобы JSON печатал два знака после запятой.
+     * Неопределённое или non-finite значение становится null: в JSON это «нет значения».
      */
     static BigDecimal round(double value) {
+        if (!Double.isFinite(value)) {
+            return null;
+        }
         return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP);
     }
 }

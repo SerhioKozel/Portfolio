@@ -2,42 +2,29 @@ package by.strimka.metrics;
 
 /**
  * Коды метрик. Имена попадают в JSON-отчёт через name(), поэтому переименование
- * константы меняет формат отчёта. Название для вывода задаётся аннотацией @MetricName.
+ * константы меняет формат отчёта.
  */
 public enum MetricCode {
 
-    @MetricName("Доля багов Прода")
-    PROD_BUGS_SHARE,
+    PROD_BUGS_SHARE("Доля багов Прода"),
+    TEST_BUGS_SHARE("Доля багов из тестирования"),
+    PROD_BUGS_LEAK("Протекание дефектов на прод"),
+    TESTING_CYCLE_TIME("Testing Cycle Time"),
+    CHANGES_LEAD_TIME("Changes Lead Time"),
+    CHANGE_FAILURE_RATE("Change Failure Rate"),
+    DEPLOYMENT_RATE("Deployment Rate"),
+    MTTR("MTTR");
 
-    @MetricName("Доля багов из тестирования")
-    TEST_BUGS_SHARE,
+    private final String title;
 
-    @MetricName("Протекание дефектов на прод")
-    PROD_BUGS_LEAK,
-
-    @MetricName("Testing Cycle Time")
-    TESTING_CYCLE_TIME,
-
-    @MetricName("Changes Lead Time")
-    CHANGES_LEAD_TIME,
-
-    @MetricName("Change Failure Rate")
-    CHANGE_FAILURE_RATE,
-
-    @MetricName("Deployment Rate")
-    DEPLOYMENT_RATE,
-
-    @MetricName("MTTR")
-    MTTR;
+    MetricCode(String title) {
+        this.title = title;
+    }
 
     /**
-     * Название для вывода. Читается рефлексией из аннотации поля константы.
+     * Название для вывода.
      */
     public String title() {
-        try {
-            return MetricCode.class.getField(name()).getAnnotation(MetricName.class).value();
-        } catch (NoSuchFieldException exception) {
-            throw new IllegalStateException("Нет поля для константы " + name(), exception);
-        }
+        return title;
     }
 }

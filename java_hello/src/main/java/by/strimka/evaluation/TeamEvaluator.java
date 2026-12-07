@@ -15,6 +15,7 @@ import by.strimka.metrics.quality.ProdBugsLeakMetric;
 import by.strimka.metrics.quality.ProdBugsMetric;
 import by.strimka.metrics.quality.QualityMetric;
 import by.strimka.metrics.quality.TestBugsMetric;
+import java.io.Closeable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -24,51 +25,50 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.util.function.DoubleFunction;
 
 /**
  * Оценка команд: группировка записей по команде, расчёт каждого месяца, итоговый результат.
+ *
+ * <p>Экземпляр владеет пулом потоков: пул создаётся в конструкторе, {@link #close()} перестаёт принимать задачи.
+ * Использовать экземпляр нужно в try-with-resources. Методы без состояния (расчёт месяца и команды)
+ * остаются статическими: у них нет ресурсов, которые надо закрывать.
  */
-public final class TeamEvaluator {
+public final class TeamEvaluator implements Closeable {
 
-    // Таймаут ожидания результата одной команды. Это ограничение ожидания, а не остановка работы:
-    // задача не прерывается принудительно, см. evaluateAll(List).
-    private static final long TEAM_TIMEOUT_SECONDS = 30;
+    private final ExecutorService pool;
 
-    private TeamEvaluator() {
+    /**
+     * Создаёт пул. Потоки появляются при отправке задач, а не здесь, поэтому конструктор не запускает
+     * фоновую работу. Размер пула равен числу ядер: расчёт вычислительный (CPU-bound), и для него
+     * виртуальные потоки не нужны. Если команд меньше ядер, ThreadPoolExecutor создаст только нужное число потоков.
+     * Потоки демонические: забытый close() не мешает завершению JVM.
+     */
+    public TeamEvaluator() {
+        this.pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors(), runnable -> {
+            Thread thread = new Thread(runnable, "team-evaluator");
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     /**
-     * Считает команды в пуле, который создаёт и завершает сам метод.
-     * Пул создаётся явно, а не через try-with-resources: close() ждал бы все задачи,
-     * и таймаут ожидания ничего бы не давал. Поэтому завершение делается в finally.
+     * Считает команды в пуле этого экземпляра. Результат идёт в порядке команд во входе.
+     * После {@link #close()} вызов бросает {@link java.util.concurrent.RejectedExecutionException}.
      */
-    public static List<QualityEntry> evaluateAll(List<PeriodRecord> records) {
-        List<List<PeriodRecord>> teams = groupByTeam(records);
-        // Пустой вход: пул не создаём, иначе он создался бы без задач.
-        if (teams.isEmpty()) {
-            return new ArrayList<>();
-        }
-        // Задачи вычислительные (CPU-bound), поэтому размер пула равен числу ядер, но не больше числа команд.
-        // Виртуальные потоки здесь не нужны: они выгодны для большого числа блокирующих задач.
-        int poolSize = Math.max(1, Math.min(teams.size(), Runtime.getRuntime().availableProcessors()));
-        ExecutorService pool = Executors.newFixedThreadPool(poolSize);
-        try {
-            return evaluateTeams(teams, pool);
-        } finally {
-            // shutdownNow прерывает оставшиеся задачи и не ждёт их. Расчёт не проверяет флаг прерывания,
-            // поэтому остановка не гарантирована, но вызов не блокирует выход из метода.
-            pool.shutdownNow();
-        }
+    public List<QualityEntry> evaluateAll(List<PeriodRecord> records) {
+        return evaluateTeams(groupByTeam(records));
     }
 
     /**
-     * Считает команды в переданном исполнителе. Владелец исполнителя сам отвечает за его завершение:
-     * метод его не закрывает и не останавливает.
+     * Перестаёт принимать новые задачи. Уже отправленные задачи доработают, и вызывающий поток, который ждёт
+     * их результаты, получит ответ. shutdownNow здесь нельзя: он сбрасывает очередь, и Future этих задач
+     * никогда не завершатся, а вызывающий поток зависнет.
+     * Не вызывайте pool.close(): ExecutorService.close() (Java 19+) ждёт задачи без ограничения по времени.
      */
-    public static List<QualityEntry> evaluateAll(List<PeriodRecord> records, ExecutorService executor) {
-        return evaluateTeams(groupByTeam(records), executor);
+    @Override
+    public void close() {
+        pool.shutdown();
     }
 
     // Группирует записи по команде. LinkedHashMap сохраняет порядок первого появления команды во входе,
@@ -81,17 +81,20 @@ public final class TeamEvaluator {
         return new ArrayList<>(byTeam.values());
     }
 
-    // Отправляет расчёт каждой команды в исполнитель и собирает результаты в порядке команд.
+    // Отправляет расчёт каждой команды в пул и собирает результаты в порядке команд.
     // Future собираются в порядке появления команд во входе, поэтому порядок не зависит от скорости задач.
-    private static List<QualityEntry> evaluateTeams(List<List<PeriodRecord>> teams, ExecutorService executor) {
+    // Пустой список команд ничего не отправляет и возвращает пустой результат.
+    // Таймаута нет: расчёт чистый, в памяти, и не ждёт внешних систем. Если первая задача упала,
+    // остальные отменяются в finally: иначе они занимали бы потоки общего пула.
+    private List<QualityEntry> evaluateTeams(List<List<PeriodRecord>> teams) {
+        List<Future<QualityEntry>> futures = new ArrayList<>();
         try {
-            List<Future<QualityEntry>> futures = new ArrayList<>();
             for (List<PeriodRecord> teamRecords : teams) {
-                futures.add(executor.submit(() -> evaluateTeam(teamRecords)));
+                futures.add(pool.submit(() -> evaluateTeam(teamRecords)));
             }
             List<QualityEntry> entries = new ArrayList<>();
             for (Future<QualityEntry> future : futures) {
-                entries.add(future.get(TEAM_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+                entries.add(future.get());
             }
             return entries;
         } catch (InterruptedException exception) {
@@ -103,8 +106,9 @@ public final class TeamEvaluator {
                 throw runtime;
             }
             throw new IllegalStateException("расчёт команды завершился с ошибкой", exception);
-        } catch (TimeoutException exception) {
-            throw new IllegalStateException("расчёт команды не уложился в таймаут", exception);
+        } finally {
+            // cancel для уже завершённых Future ничего не делает, поэтому отменяем все без проверки.
+            futures.forEach(future -> future.cancel(true));
         }
     }
 
@@ -148,26 +152,31 @@ public final class TeamEvaluator {
         TestingCycleTime testingCycleTime = new TestingCycleTime();
         double testingPercent = testingCycleTime.calculate(record.leadTime(), record.testingTime());
         metrics.add(result(MetricCode.TESTING_CYCLE_TIME,
-                testingCycleTime.checkSla(testingPercent), testingPercent));
+                levelOf(testingPercent, testingCycleTime::checkSla), testingPercent));
 
         ChangesLeadTime changesLeadTime = new ChangesLeadTime();
         metrics.add(result(MetricCode.CHANGES_LEAD_TIME,
-                changesLeadTime.checkSla(record.changesLeadTime()), record.changesLeadTime()));
+                levelOf(record.changesLeadTime(), changesLeadTime::checkSla), record.changesLeadTime()));
 
         ChangeFailureRate changeFailureRate = new ChangeFailureRate();
         double failurePercent = changeFailureRate.calculate(record.releases(), record.failures());
         metrics.add(result(MetricCode.CHANGE_FAILURE_RATE,
-                changeFailureRate.checkSla(failurePercent), failurePercent));
+                levelOf(failurePercent, changeFailureRate::checkSla), failurePercent));
 
         DeploymentRate deploymentRate = new DeploymentRate();
         double releasesPerDay = deploymentRate.calculate(record.releases());
         metrics.add(result(MetricCode.DEPLOYMENT_RATE,
-                deploymentRate.checkSla(releasesPerDay), releasesPerDay));
+                levelOf(releasesPerDay, deploymentRate::checkSla), releasesPerDay));
 
         MttrCalculator mttr = new MttrCalculator();
-        metrics.add(result(MetricCode.MTTR, mttr.checkSla(record.mttr()), record.mttr()));
+        metrics.add(result(MetricCode.MTTR, levelOf(record.mttr(), mttr::checkSla), record.mttr()));
 
         return PeriodScore.of(record.year(), record.month(), metrics);
+    }
+
+    // Неопределённое или non-finite значение не сравнивается с порогом: уровень UNDEFINED.
+    private static MetricLevel levelOf(double value, DoubleFunction<MetricLevel> sla) {
+        return !Double.isFinite(value) ? MetricLevel.UNDEFINED : sla.apply(value);
     }
 
     // Уровень метрики качества уже известен из QualityMetric.level().

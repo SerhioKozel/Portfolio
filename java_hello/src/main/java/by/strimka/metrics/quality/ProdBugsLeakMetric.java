@@ -32,11 +32,6 @@ public class ProdBugsLeakMetric extends QualityMetric {
     }
 
     @Override
-    protected String denominatorName() {
-        return "общее количество багов";
-    }
-
-    @Override
     protected double getSla() {
         return PROD_BUGS_LEAK_SLA;
     }

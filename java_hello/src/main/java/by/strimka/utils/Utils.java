@@ -1,36 +1,24 @@
 package by.strimka.utils;
 
-import by.strimka.exception.InvalidInputException;
-import java.util.Locale;
-
 /**
- * Вспомогательные функции: форматирование и проценты. Состояния нет, конструктор приватный.
+ * Вспомогательные функции. Состояния нет, конструктор приватный.
  */
 public final class Utils {
-
-    private static final String ZERO_DENOMINATOR_TEMPLATE = "Параметр %s не может быть равен 0";
 
     private Utils() {
     }
 
-    // Locale.ROOT фиксирует формат чисел и строк независимо от настроек ОС.
-
-    /**
-     * Форматирует строку с Locale.ROOT, чтобы числа не зависели от настроек ОС.
-     */
-    public static String format(String template, Object... args) {
-        return String.format(Locale.ROOT, template, args);
-    }
-
     /**
      * Процент = numerator / denominator × 100. Единственный способ считать проценты в проекте.
-     * Нулевой знаменатель во входе отсекает валидатор, поэтому здесь это внутренний инвариант:
-     * исключение защищает от тихого NaN в отчёте, если проверка во входе когда-нибудь пропадёт.
+     * Правило при нулевом знаменателе: 0 / 0 = 0 % (нет работы и нет проблем);
+     * x / 0 при x > 0 = NaN, то есть значение не определено и месяц не рассчитывается.
+     * Если результат не является конечным числом (например, переполнение), возвращается NaN.
      */
-    public static double percent(double numerator, double denominator, String denominatorName) {
+    public static double ratioPercent(double numerator, double denominator) {
         if (denominator == 0) {
-            throw new InvalidInputException(format(ZERO_DENOMINATOR_TEMPLATE, denominatorName));
+            return numerator == 0 ? 0.0 : Double.NaN;
         }
-        return numerator * 100.0 / denominator;
+        double result = numerator * 100.0 / denominator;
+        return Double.isFinite(result) ? result : Double.NaN;
     }
 }

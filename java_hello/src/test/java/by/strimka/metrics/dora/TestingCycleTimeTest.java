@@ -1,9 +1,8 @@
 package by.strimka.metrics.dora;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import by.strimka.exception.InvalidInputException;
 import by.strimka.metrics.MetricLevel;
 import io.qameta.allure.Allure;
 import io.qameta.allure.Epic;
@@ -45,10 +44,24 @@ class TestingCycleTimeTest {
     }
 
     @Test
-    @DisplayName("Lead Time = 0 вызывает InvalidInputException")
-    void calculate_throwsInvalidInputException_whenLeadTimeIsZero() {
-        Allure.step("Act: Lead Time = 0 вызывает InvalidInputException", step -> {
-            assertThrows(InvalidInputException.class, () -> calculator.calculate(0, 3));
+    @DisplayName("Lead Time = 0 и тестирование = 0 дают 0 %")
+    void calculate_returnsZero_whenLeadTimeAndTestingAreZero() {
+        Allure.step("Act: Lead Time = 0 и тестирование = 0 дают 0 %", step -> {
+            double percent = calculator.calculate(0, 0);
+            Allure.step("Assert: 0 %", s -> {
+                assertEquals(0.0, percent);
+            });
+        });
+    }
+
+    @Test
+    @DisplayName("Тестирование при Lead Time = 0 даёт значение не определено (NaN)")
+    void calculate_returnsNaN_whenTestingWithoutLeadTime() {
+        Allure.step("Act: тестирование при Lead Time = 0 — значение не определено", step -> {
+            double percent = calculator.calculate(0, 3);
+            Allure.step("Assert: NaN", s -> {
+                assertTrue(Double.isNaN(percent));
+            });
         });
     }
 }
