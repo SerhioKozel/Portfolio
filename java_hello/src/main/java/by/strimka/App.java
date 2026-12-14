@@ -1,7 +1,5 @@
 package by.strimka;
 
-import by.strimka.domain.PeriodRecord;
-import by.strimka.evaluation.QualityEntry;
 import by.strimka.evaluation.TeamEvaluator;
 import by.strimka.input.CsvReadError;
 import by.strimka.output.ConsoleRenderer;

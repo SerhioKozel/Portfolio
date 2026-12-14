@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Дашборд — калькулятор метрик</title>
+    <th:block th:replace="~{fragments/head-theme :: head}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body class="app">
+<header class="topbar">
+    <div class="topbar-inner">
+        <span class="brand">Калькулятор метрик</span>
+        <div class="topbar-user">
+            <a class="link-button" th:href="@{/app/tokens}">API-токены</a>
+            <button type="button" class="theme-toggle" data-theme-toggle
+                    aria-label="Переключить тему" title="Переключить тему">
+                <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"/>
+                    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+                </svg>
+                <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
+                </svg>
+                <span>Тема</span>
+            </button>
+            <span class="user">Пользователь: <strong th:text="${username}">гость</strong></span>
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="link-button">Выйти</button>
+            </form>
+        </div>
+    </div>
+</header>
+<main>
+    <h1>Дашборд</h1>
+    <noscript>
+        <p class="alert">Графики строятся с помощью JavaScript. Включите его, чтобы увидеть диаграммы.</p>
+    </noscript>
+    <p class="alert alert-ok" role="status" th:if="${notice != null}" th:text="${notice}">готово</p>
+    <p class="alert alert-error" role="alert" th:if="${error != null}" th:text="${error}">ошибка</p>
+
+    <section class="kpi-grid" aria-label="Ключевые показатели" th:unless="${dashboard.empty()}">
+        <article class="kpi">
+            <p class="kpi-label">Команд</p>
+            <p class="kpi-value" th:text="${dashboard.teamCount()}">0</p>
+        </article>
+        <article class="kpi">
+            <p class="kpi-label">Средний балл</p>
+            <p class="kpi-value" th:text="${dashboard.averagePercentText()}">—</p>
+        </article>
+        <article class="kpi">
+            <p class="kpi-label">Прошли</p>
+            <p class="kpi-value kpi-ok" th:text="${dashboard.verdicts().passed()}">0</p>
+        </article>
+        <article class="kpi">
+            <p class="kpi-label">Не прошли</p>
+            <p class="kpi-value kpi-error" th:text="${dashboard.verdicts().failed()}">0</p>
+        </article>
+        <article class="kpi">
+            <p class="kpi-label">Не оценены</p>
+            <p class="kpi-value" th:text="${dashboard.verdicts().notEvaluated()}">0</p>
+        </article>
+    </section>
+
+    <p class="hint" th:if="${!dashboard.empty() and dashboard.months() == 0}">
+        У сохранённых команд пока нет периодов: загрузите CSV, чтобы построить графики.
+    </p>
+
+    <section class="charts-grid" aria-label="Графики дашборда"
+             th:if="${dashboard.months() > 0}">
+        <div class="card chart-card">
+            <h2>Сравнение команд</h2>
+            <div class="chart" data-chart="team-comparison" role="img"
+                 aria-label="Средний балл каждой команды"></div>
+            <table class="visually-hidden">
+                <caption>Средний балл каждой команды</caption>
+                <thead>
+                <tr>
+                    <th scope="col">Команда</th>
+                    <th scope="col">Средний балл</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="team : ${dashboard.teams()}" th:if="${team.averagePercent() != null}">
+                    <td th:text="${team.name()}">Команда</td>
+                    <td th:text="${team.averagePercentText()}">—</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card chart-card">
+            <h2>Динамика по месяцам</h2>
+            <div class="chart" data-chart="monthly-trend" role="img"
+                 aria-label="Средний балл по месяцам"></div>
+            <table class="visually-hidden">
+                <caption>Средний балл по месяцам</caption>
+                <thead>
+                <tr>
+                    <th scope="col">Период</th>
+                    <th scope="col">Средний балл</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="point : ${dashboard.trends()}">
+                    <td th:text="${point.periodText()}">2026-09</td>
+                    <td th:text="${point.averagePercentText()}">—</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card chart-card">
+            <h2>Уровни метрик</h2>
+            <div class="chart" data-chart="metric-levels" role="img"
+                 aria-label="Распределение уровней метрик"></div>
+            <table class="visually-hidden">
+                <caption>Распределение уровней метрик</caption>
+                <thead>
+                <tr>
+                    <th scope="col">Уровень</th>
+                    <th scope="col">Количество</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="level : ${dashboard.levels()}">
+                    <td th:text="${level.level()}">PRO</td>
+                    <td th:text="${level.count()}">0</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card chart-card">
+            <h2>Качество и DORA</h2>
+            <div class="chart" data-chart="category-balance" role="img"
+                 aria-label="Соотношение выполненных метрик качества и DORA"></div>
+            <table class="visually-hidden">
+                <caption>Соотношение метрик качества и DORA</caption>
+                <thead>
+                <tr>
+                    <th scope="col">Категория</th>
+                    <th scope="col">Количество</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="category : ${dashboard.categories()}">
+                    <td th:text="${category.category() eq 'QUALITY' ? 'Качество' : 'DORA'}">Качество</td>
+                    <td th:text="${category.count()}">0</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="upload-title">
+        <h2 id="upload-title">Загрузка CSV</h2>
+        <p class="hint" id="upload-hint">Файл CSV до 10 МБ, разделитель полей — точка с запятой.</p>
+        <form class="upload" data-upload-form th:action="@{/app/reports}" method="post"
+              enctype="multipart/form-data">
+            <label>Файл CSV
+                <input type="file" name="file" accept=".csv,text/csv" required
+                       aria-describedby="upload-hint upload-error">
+            </label>
+            <button type="submit" data-upload-submit>Рассчитать</button>
+        </form>
+        <p class="alert alert-error" id="upload-error" role="alert"
+           th:hidden="${uploadError == null}" th:text="${uploadError}">ошибка</p>
+        <div class="table-wrap" th:if="${errors != null and !errors.isEmpty()}">
+            <table class="errors">
+                <caption>Ошибки входа</caption>
+                <thead>
+                <tr>
+                    <th scope="col">Строка</th>
+                    <th scope="col">Колонка</th>
+                    <th scope="col">Сообщение</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="error : ${errors}">
+                    <td th:text="${error.line() == 0 ? 'файл' : error.line()}">1</td>
+                    <td th:text="${error.column() != null ? error.column() : '—'}">колонка</td>
+                    <td th:text="${error.message()}">сообщение</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div th:if="${excludedTeams != null and !excludedTeams.isEmpty()}">
+            <h3>Исключённые команды</h3>
+            <ul>
+                <li th:each="team : ${excludedTeams}" th:text="${team}">Команда</li>
+            </ul>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="teams-title">
+        <h2 id="teams-title">Команды</h2>
+        <div class="empty-state" th:if="${dashboard.empty()}">
+            <p>Пока нет сохранённых команд.</p>
+            <p class="hint">Загрузите CSV ниже или создайте команду через API — данные появятся здесь.</p>
+        </div>
+        <div class="table-wrap" th:unless="${dashboard.empty()}">
+            <table class="teams-table">
+                <caption class="visually-hidden">Сохранённые команды</caption>
+                <thead>
+                <tr>
+                    <th scope="col">Команда</th>
+                    <th scope="col">Назначение</th>
+                    <th scope="col">Критичность</th>
+                    <th scope="col">Период</th>
+                    <th scope="col">Месяцев</th>
+                    <th scope="col">Средний балл</th>
+                    <th scope="col">Вердикт</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="team : ${dashboard.teams()}">
+                    <td>
+                        <a th:href="@{/app/teams/{id}(id=${team.id()})}" th:text="${team.name()}">Команда</a>
+                    </td>
+                    <td th:text="${team.purpose()}">назначение</td>
+                    <td><span class="badge" th:text="${team.criticality()}">BestEfforts</span></td>
+                    <td th:text="${team.lastPeriod() != null ? team.lastPeriod() : '—'}">2026-09</td>
+                    <td th:text="${team.months()}">0</td>
+                    <td th:text="${team.averagePercentText()}">—</td>
+                    <td>
+                        <span class="verdict" th:if="${team.verdict() != null}"
+                              th:classappend="${'verdict-' + #strings.toLowerCase(team.verdict())}"
+                              th:text="${team.verdict()}">PASSED</span>
+                        <span class="hint" th:if="${team.verdict() == null}">нет данных</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<script type="application/json" id="dashboard-data" th:utext="${dashboardJson}">{}</script>
+</body>
+</html>

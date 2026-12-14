@@ -6,12 +6,16 @@ import static by.strimka.helpers.TestTimeouts.HANG_GUARD;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import by.strimka.helpers.LogCapture;
+import by.strimka.helpers.PostgresIntegrationTest;
+import by.strimka.helpers.SecurityMvcConfig;
 import by.strimka.report.ReportCalculator;
 import by.strimka.web.exception.ApiExceptionHandler;
 import java.nio.charset.StandardCharsets;
@@ -32,8 +36,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @Tag("integration")
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(ReportApiFailureTest.FailingCalculatorConfig.class)
-class ReportApiFailureTest {
+@Import({ReportApiFailureTest.FailingCalculatorConfig.class, SecurityMvcConfig.class})
+class ReportApiFailureTest extends PostgresIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -44,8 +48,10 @@ class ReportApiFailureTest {
         assertTimeoutPreemptively(HANG_GUARD, () -> {
             try (LogCapture capture = LogCapture.attach(ApiExceptionHandler.class.getName())) {
                 String body = mockMvc
-                        .perform(multipart("/api/v1/reports").file(new MockMultipartFile("file", "data.csv",
-                                "text/csv", csv(VALID_ROW).getBytes(StandardCharsets.UTF_8))))
+                        .perform(multipart("/api/v1/reports")
+                                .file(new MockMultipartFile("file", "data.csv", "text/csv",
+                                        csv(VALID_ROW).getBytes(StandardCharsets.UTF_8)))
+                                .with(csrf()).with(user("tester")))
                         .andExpect(status().isInternalServerError())
                         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                         .andExpect(jsonPath("$.detail").value("внутренняя ошибка сервиса"))

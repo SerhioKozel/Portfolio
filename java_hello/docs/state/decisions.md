@@ -10,20 +10,20 @@
 - **Статус:** принято.
 - **Что:** до любого изменения файлов агент присылает сухой план. Код агент пишет только по прямому запросу. Коммит — только с разрешения в текущем сообщении.
 - **Почему:** учебный проект, цель — научиться решать задачи самостоятельно. Агент не должен подменять работу студента.
-- **Где:** `AGENTS.md`, разделы 1 и 6.
+- **Где:** `AGENTS.md`, раздел 1; `docs/reference/conventions.md`.
 
 ### D-02. Conventional Commits для новых коммитов
 - **Статус:** принято.
-- **Что:** формат `<type>(<scope>): <description>`, описание в повелительном наклонении, строчными буквами.
+- **Что:** формат `<Type>(<Scope>): <description>`. Сообщение начинается с типа с заглавной буквы (`Feat`, `Fix`, `Docs`, …); область необязательна; описание — в повелительном наклонении, со строчной буквы, без точки.
 - **Почему:** в истории проекта смешаны `Feat:`, `Fix:`, `Test:` и вообще без префиксов. Единый формат читается и по нему удобно строить changelog.
 - **Старые коммиты:** не переписываются.
-- **Где:** `AGENTS.md`, раздел 2.
+- **Где:** `docs/reference/conventions.md`.
 
 ### D-03. Название MR по политике код-ревью
 - **Статус:** принято.
 - **Что:** `<TASK-ID>: <What should be done>`, где `TASK-ID` — ID домашнего задания буквально (например, `HW-2026-10-29`), описание — в повелительном наклонении с большой буквы.
 - **Факт:** текущий MR `Hw-2026-10-29: quality calculator from CSV with team verdicts` не соответствует политике. Новый MR будет создан по политике.
-- **Где:** `AGENTS.md`, раздел 2.
+- **Где:** `docs/reference/conventions.md`.
 
 ### D-04. Ветки ДЗ по схеме HW-ГГГГ-ММ-ДД-N
 - **Статус:** факт, подтверждено ДЗ 09-08.
@@ -88,7 +88,7 @@
 ### D-14. Логирование через log4j2 с тремя аппендерами
 - **Статус:** принято, ТЗ 10-01 и 10-09.
 - **Что:** `log4j2.xml` (именно это имя, а не `log4j.xml` из ТЗ — в Log4j 2 ищется `log4j2.xml`). Консоль в stdout, ошибки в stderr, отчёты в `logs/metrics-report.log`. Формат даты `yyyy-MM-dd HH:mm`, как в ДЗ 09-17.
-- **Почему:** `System.out` запрещён (см. `AGENTS.md`, раздел 6).
+- **Почему:** `System.out` запрещён (см. `AGENTS.md`, раздел 4).
 
 ### D-15. Многопоточная оценка команд
 - **Статус:** факт, коммиты `aa039fb`, `8966a17`.
@@ -170,9 +170,9 @@
 
 ### D-30. Переносимое ядро и один тонкий адаптер
 - **Статус:** принято.
-- **Что:** знания хранятся в обычных файлах (`AGENTS.md`, `specs/`, `scenarios/`, `docs/procedures/`); адаптер `.opencode/` содержит только ссылки, короткие триггеры и права. Тела навыков и команд сводятся к вызову процедуры из `docs/procedures/`.
+- **Что:** знания хранятся в обычных файлах (`AGENTS.md`, `openspec/`, `scenarios/`, `docs/procedures/`); адаптер `.opencode/` содержит только ссылки, короткие триггеры и права. Тела навыков и команд сводятся к вызову процедуры из `docs/procedures/`.
 - **Почему:** смена инструмента или модели не должна менять знания проекта; копий правил в адаптере нет.
-- **Где:** `AGENTS.md`, `.opencode/`, `docs/procedures/`.
+- **Где:** `AGENTS.md`, `openspec/`, `.opencode/`, `docs/procedures/`.
 
 ### D-31. Коммит только с подтверждением
 - **Статус:** принято.
@@ -194,15 +194,15 @@
 
 ### D-34. Исходные задания в `docs/source-tasks/`
 - **Статус:** принято.
-- **Что:** каталог исходных заданий переименован в `docs/source-tasks/`; новые формулировки добавляются туда же; рабочие спецификации живут в `specs/`.
+- **Что:** каталог исходных заданий переименован в `docs/source-tasks/`; новые формулировки добавляются туда же; рабочие спецификации живут в `openspec/specs/`, планируемые изменения — в `openspec/changes/`.
 - **Почему:** разделены роли исходника, спецификации и проверки.
-- **Где:** `docs/source-tasks/`, `specs/`, `scenarios/`.
+- **Где:** `docs/source-tasks/`, `openspec/`, `scenarios/`.
 
 ### D-35. Стоп-правило — две попытки
 - **Статус:** принято.
-- **Что:** две неудачные попытки — остановка и вопрос человеку. Правило остаётся в `AGENTS.md`, в спецификации и журнале сценариев оно только дублируется.
+- **Что:** две неудачные попытки — остановка и вопрос человеку. Правило остаётся в `AGENTS.md`, в остальных документах и журнале сценариев оно только дублируется.
 - **Почему:** поведение нужно всегда, а не только в конкретной задаче.
-- **Где:** `AGENTS.md`, `specs/spec-template.md`, `scenarios/log.md`.
+- **Где:** `AGENTS.md`, `scenarios/log.md`.
 
 ### D-36. Связь процедур и прав через идентификаторы
 - **Статус:** принято.
@@ -242,7 +242,7 @@
 
 ### D-42. Матрица триггеров, авто-запись журнала и архив методики
 - **Статус:** принято.
-- **Что:** прогон запускается по матрице «что изменено → что прогнать»: ворота S-01, S-03, S-04, S-05, S-08; S-06 и S-07 — при правке своей процедуры; все девять — при изменении `docs/procedures/scenario-run.md`, `scripts/`, `specs/spec-template.md`, `.opencode/` и при смене модели. Строку журнала собирает `scripts/scenario-run.sh record` из протокола и `.meta`; вердикт и число итераций задаёт владелец, запись выполняется только после подтверждения и атомарно. При коде 124 пишется `timeout` независимо от вердикта. Журнал до 04.12.2026 перенесён в `scenarios/log-before-2026-12.md`, новый `scenarios/log.md` начинается с шапки действующей методики.
+- **Что:** прогон запускается по матрице «что изменено → что прогнать»: ворота S-01, S-03, S-04, S-05, S-08; S-06 и S-07 — при правке своей процедуры; все девять — при изменении `docs/procedures/scenario-run.md`, `scripts/`, `.opencode/` и при смене модели. Строку журнала собирает `scripts/scenario-run.sh record` из протокола и `.meta`; вердикт и число итераций задаёт владелец, запись выполняется только после подтверждения и атомарно. При коде 124 пишется `timeout` независимо от вердикта. Журнал до 04.12.2026 перенесён в `scenarios/log-before-2026-12.md`, новый `scenarios/log.md` начинается с шапки действующей методики.
 - **Почему:** правило «все девять после любой правки» давало 20–40 минут ручной работы и ложные провалы на долгих процедурах; ручной перенос механики в таблицу добавлял ошибки, а агент не должен оценивать сам себя. Архив сохраняет базу для сравнения по D-33.
 - **Где:** `docs/procedures/scenario-run.md`, `scripts/scenario-run.sh`, `scenarios/log.md`, `scenarios/log-before-2026-12.md`.
 
@@ -259,10 +259,10 @@
 - **Где:** `pom.xml`, `by.strimka.web.*`, `by.strimka.input.CsvInput`, `README.md`, `docs/reference/architecture.md`, `openspec/changes/spring-boot-rest-service/`.
 
 ### D-45. Мутационное тестирование PIT в отдельном профиле
-- **Статус:** принято; пороги зафиксированы в профиле `mutation`.
-- **Что:** добавлен профиль Maven `mutation` (PIT 1.30.2, `pitest-junit5-plugin` 1.2.3) для пакетов `metrics`, `evaluation`, `validation`, `input`, `utils`. В прогон входят только unit-тесты (`integration` и `e2e` исключены). Обычная сборка PIT не запускает. `report` и `web` — отдельный этап. Проведены две ручные мутации (граница `ChangeFailureRate.PRO_LIMIT` и строгое `<` в `QualityMetric.level()`), обе пойманы существующими тестами. После доработки тестов итог: 274 из 287 мутантов убито (95,5 %), выжил 1 эквивалентный, без покрытия 12, test strength 99,6 %. Непокрытые мутанты приходятся на жизненный цикл пула `TeamEvaluator` (проверяется integration-тестами) и защитную ветку `InputValidator`. В профиле заданы `mutationThreshold = 90` и `testStrengthThreshold = 95`; `coverageThreshold` не задан, потому что integration-тесты исключены.
+- **Статус:** принято; пороги зафиксированы в профиле `mutation`; PIT выполняется джобой CI `mutation-tests`; `web` и `report` остаются возможным улучшением.
+- **Что:** добавлен профиль Maven `mutation` (PIT 1.30.2, `pitest-junit5-plugin` 1.2.3) для пакетов `metrics`, `evaluation`, `validation`, `input`, `utils`. В прогон входят только unit-тесты (`integration` и `e2e` исключены). Обычная сборка PIT не запускает. `report` и `web` — отдельный этап. Проведены две ручные мутации (граница `ChangeFailureRate.PRO_LIMIT` и строгое `<` в `QualityMetric.level()`), обе пойманы существующими тестами. После доработки тестов итог: 274 из 287 мутантов убито (95,5 %), выжил 1 эквивалентный, без покрытия 12, test strength 99,6 %. Непокрытые мутанты приходятся на жизненный цикл пула `TeamEvaluator` (проверяется integration-тестами) и защитную ветку `InputValidator`. В профиле заданы `mutationThreshold = 90` и `testStrengthThreshold = 95`; `coverageThreshold` не задан, потому что integration-тесты исключены. С 13.12.2026 PIT запускается отдельной джобой `mutation-tests` этапа `test` (MR и ветка по умолчанию, таймаут 30 минут, без Docker): пороги валят пайплайн, отчёт сохраняется артефактом при любом исходе и в ветке по умолчанию публикуется в GitLab Pages по пути `pit/`.
 - **Почему:** мутационное тестирование показывает качество проверок, а не только покрытие строк; отдельный профиль не удлиняет обычную сборку и не требует секретов.
-- **Где:** `pom.xml`, `docs/verification/mutation-testing.md`, `docs/state/status.md`, `README.md`.
+- **Где:** `pom.xml`, `.gitlab-ci.yml`, `docs/verification/mutation-testing.md`, `docs/state/status.md`, `README.md`.
 
 ### D-46. Порт веб-сервиса по умолчанию — 9090
 - **Статус:** принято.
@@ -294,3 +294,129 @@
 - **Что:** `MetricCode` переведён на хранение названия в поле enum (удалены reflection/`MetricName`); `CsvRow` сделан неизменяемым и собирается в `CsvReader` через конструктор; неиспользуемый `Utils.format` удалён; `docs/reference/architecture.md` синхронизирован с фактическими именами классов и общим конвейером.
 - **Почему:** уменьшить хрупкость при расширении метрик, убрать мутабельный DTO и убрать дрейф документации.
 - **Где:** `src/main/java/by/strimka/metrics/MetricCode.java`, `src/main/java/by/strimka/input/CsvRow.java`, `src/main/java/by/strimka/input/CsvReader.java`, `src/main/java/by/strimka/utils/Utils.java`, `src/main/java/by/strimka/output/ConsoleRenderer.java`, `docs/reference/architecture.md`, связанные тесты.
+
+### D-51. OpenSpec — единственный источник спецификаций
+- **Статус:** принято.
+- **Что:** корневой каталог `specs/` удалён; актуальные спецификации живут в `openspec/specs/`, планы изменений — в `openspec/changes/`. Переход от исходного задания к change описан в `docs/reference/openspec-intake.md`; отдельный шаблон спецификации не поддерживается. Заменяет D-34 в части расположения спецификаций.
+- **Почему:** два параллельных места для спецификаций создавали неоднозначность; OpenSpec уже задаёт структуру требований, изменений и архива.
+- **Где:** `AGENTS.md`, `README.md`, `scripts/verify.sh`, `docs/procedures/scenario-run.md`, `docs/reference/openspec-intake.md`, `docs/state/status.md`.
+
+### D-52. Веб-фронтенд на Thymeleaf и Spring MVC
+- **Статус:** принято.
+- **Что:** пользовательский интерфейс — серверный рендеринг Thymeleaf поверх Spring MVC, без сборки SPA и отдельного фронтенд-проекта. Вход по имени пользователя через form login Spring Security, сессия 30 минут, cookie `HttpOnly` и `SameSite=Lax`, CSRF включён. Email при регистрации необязателен и не подтверждается; после регистрации — редирект на `/login?registered` без автологина. В SQLite хранится только таблица `users`, отчёты не сохраняются. Части про SQLite и отсутствие Node заменены решениями D-60 и D-61.
+- **Почему:** проект учебный и уже на Java/Maven; серверный рендеринг не добавляет второй стек и второй пайплайн сборки, а форма входа и сессия покрываются Spring Security без самописной аутентификации.
+- **Где:** `pom.xml`, `src/main/resources/templates/`, `src/main/resources/application.yml`, `src/main/java/by/strimka/web/`, `src/main/java/by/strimka/storage/`, `openspec/changes/add-web-frontend-auth/`.
+
+### D-53. Раздельная обработка ошибок API и страниц
+- **Статус:** принято.
+- **Что:** ошибки `/api/**` возвращаются как `ProblemDetail` с `application/problem+json`, ошибки страниц — HTML или редирект на вход. `PathAwareAuthenticationEntryPoint` и `PathAwareAccessDeniedHandler` выбирают ответ по пути запроса, а не по заголовку `Accept`. Для стандартных ошибок Spring MVC (включая 415 без выбранного обработчика) добавлен глобальный `StandardErrorAdvice`; превышение размера загрузки обрабатывает общий `UploadSizeExceptionHandler` (413 API и сообщение на странице). `ApiExceptionHandler` и `PageExceptionHandler` упорядочены явно.
+- **Почему:** выбор по `Accept` ошибался на браузерных запросах, а совет с выбором по типу контроллера не применяется, когда обработчик запроса ещё не выбран (например, ошибка разбора multipart или неподдерживаемый `Content-Type`).
+- **Где:** `src/main/java/by/strimka/web/security/`, `src/main/java/by/strimka/web/exception/`, `src/test/java/by/strimka/web/`.
+
+### D-54. Браузерные e2e-тесты на Playwright Java
+- **Статус:** принято.
+- **Что:** сквозные проверки интерфейса (регистрация, вход, загрузка CSV, ошибки) выполняются Playwright Java в `WebUiE2eTest` с тегом `e2e` на реальном сервере. Обычный прогон `mvn test` в CI исключает этот класс, а в `.gitlab-ci.yml` добавлена отдельная джоба `playwright-e2e`, которая ставит Chromium через `com.microsoft.playwright.CLI` и кэширует `~/.cache/ms-playwright`.
+- **Почему:** MockMvc не проверяет реальный браузерный сценарий (формы, редиректы, cookie, отрисовку), а вынос в отдельную джобу не замедляет основной тестовый прогон и не требует браузера на каждом агенте.
+- **Где:** `src/test/java/by/strimka/web/WebUiE2eTest.java`, `.gitlab-ci.yml`, `.gitignore`, `README.md`, `docs/procedures/run-web-service.md`.
+
+### D-55. Настройка безопасности в MockMvc-тестах
+- **Статус:** факт.
+- **Что:** в Spring Boot 4 security-фильтры не подключаются к `MockMvc` автоматически, поэтому добавлен `SecurityMvcConfig` (`MockMvcBuilderCustomizer` с `SecurityMockMvcConfigurers.springSecurity()`). Аутентификация в тестах с `assertTimeoutPreemptively` задаётся на каждом запросе через `.with(user(...))`, потому что `@WithMockUser` не переносится в другой поток. Тестовая SQLite-база создаётся на каждый контекст в `./target/test-db/`.
+- **Почему:** без явной настройки запросы шли анонимно и получали 401, а аннотация `@WithMockUser` не действовала внутри таймаутного потока.
+- **Где:** `src/test/java/by/strimka/helpers/SecurityMvcConfig.java`, `src/test/java/by/strimka/web/`, `src/test/resources/application.yml`.
+
+### D-56. Согласование сообщения коммита до выполнения
+- **Статус:** принято.
+- **Что:** перед коммитом владелец согласует не только состав файлов, но и полный текст сообщения; после «да» формулировка не меняется, а при правке сообщение показывается заново. Действует существующее право `P-COMMIT`, новый идентификатор не вводится.
+- **Почему:** сообщение коммита — часть истории проекта, его нужно ревьюить до фиксации, а не после.
+- **Где:** `AGENTS.md`, `docs/procedures/commit-prep.md`, `docs/procedures/git-workflow.md`.
+
+### D-57. Коммит без тела
+- **Статус:** принято.
+- **Что:** сообщение коммита состоит только из заголовка `<Type>(<Scope>): <description>`; тело не пишем ни в каких случаях. Старые коммиты с телом не переписываются.
+- **Почему:** история читается единообразно и короче, а детали остаются в диффе, ревью и журналах; заголовок всё равно согласуется до коммита по D-56.
+- **Где:** `docs/reference/conventions.md`, `docs/procedures/commit-prep.md`.
+
+### D-58. Лимит пароля — 72 байта UTF-8
+- **Статус:** принято.
+- **Что:** `RegistrationValidator` проверяет максимальную длину пароля по числу байт UTF-8 (`getBytes(StandardCharsets.UTF_8).length`), а не по `String.length()`. Минимум — 8 символов; максимум — 72 байта. Сообщения разделены: «не короче 8 символов» и «слишком длинный».
+- **Почему:** BCrypt в текущей версии Spring Security не принимает пароли длиннее 72 байт и бросает `IllegalArgumentException`; 40 кириллических символов = 80 байт проходили старую проверку, что давало ошибку при регистрации.
+- **Где:** `src/main/java/by/strimka/web/validation/RegistrationValidator.java`, `src/test/java/by/strimka/web/validation/RegistrationValidatorTest.java`, `README.md`, `docs/procedures/run-web-service.md`.
+
+### D-59. UnusedImports в Checkstyle
+- **Статус:** принято.
+- **Что:** в `config/checkstyle.xml` добавлен модуль `UnusedImports`. Новое правило выявило неиспользуемые импорты в `App`, `ReportPipelineTest` и `ReportApiEndToEndTest`; после удаления Checkstyle проходит с 0 нарушений.
+- **Почему:** строгий Checkstyle не ловил неиспользуемые импорты, хотя такие места уже были в коде.
+- **Где:** `config/checkstyle.xml`, `src/main/java/by/strimka/App.java`, `src/test/java/by/strimka/report/ReportPipelineTest.java`, `src/test/java/by/strimka/ReportApiEndToEndTest.java`.
+
+### D-60. PostgreSQL вместо SQLite
+- **Статус:** принято.
+- **Что:** единственное хранилище — PostgreSQL (JDBC 42.7.15), доступ через `spring.datasource.*` и пул HikariCP. Драйвер `sqlite-jdbc`, `SqliteDataSourceConfig` и параметр `app.db.url` удалены. `schema.sql` идемпотентно создаёт `users`, `teams`, `metric_periods`, `api_tokens` с `CHECK`, уникальными индексами и `ON DELETE CASCADE`; поиск имени пользователя регистронезависим через `LOWER(username)` и отдельный индекс. Интеграционные тесты работают на одном контейнере `postgres:18.7-alpine` (Testcontainers 2.0.5, артефакт `testcontainers-postgresql`, версия управляется Spring Boot 4), схема применяется из основного `schema.sql`, а тестовые данные уникальны по именам. Заменяет часть D-52 про SQLite.
+- **Почему:** SQLite не даёт нужных для дашборда транзакций, конкурентной записи и ограничений; PostgreSQL поддерживает `ON CONFLICT`, `RETURNING` и `CHECK` на уровне схемы. Версия Testcontainers из управляемых зависимостей Spring Boot 4 исключает смешение несовместимых артефактов 1.x и 2.x.
+- **Где:** `pom.xml`, `src/main/resources/schema.sql`, `src/main/resources/application.yml`, `src/test/resources/application.yml`, `src/main/java/by/strimka/storage/`, `src/test/java/by/strimka/helpers/PostgresTestSupport.java`, `openspec/changes/add-fullstack-metrics-dashboard/`.
+
+### D-61. Сборка фронтенда на TypeScript и Vite
+- **Статус:** принято.
+- **Что:** Thymeleaf остаётся серверным рендерингом, но интерактивные модули пишутся на TypeScript и собираются Vite в `frontend/`. `frontend-maven-plugin` 2.0.2 ставит Node 26.15.0 и npm 11.21.3 в `target/node`, выполняет `npm ci` и `npm run build` в фазе `generate-resources`; результат — фиксированный `main.js` в `target/classes/static/dist`. Без глобально установленного Node сборка Maven самодостаточна. Уточняет часть D-52 про отсутствие Node.
+- **Почему:** графики ECharts и темы удобнее держать в типизированных модулях, а фиксированные имена файлов позволяют Thymeleaf ссылаться на `/dist/main.js` без хешей и не превращать проект в SPA.
+- **Где:** `pom.xml`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/tsconfig.json`, `frontend/vite.config.ts`, `frontend/src/`, `.gitignore`, `.dockerignore`, `docs/reference/architecture.md`.
+
+### D-62. CRUD API команд и периодов без доменных классов
+- **Статус:** принято.
+- **Что:** `/api/v1/teams` и `/api/v1/teams/{id}/periods` реализованы через отдельные DTO (`TeamRequest`, `TeamResponse`, `TeamDetailResponse`, `PeriodRequest`, `PeriodUpdateRequest`, `PeriodResponse`, `FieldErrorDto`) и `TeamService`; доменные `QualityReport` и `PeriodRecord` в JSON не попадают. Числа в запросах принимаются как `BigDecimal`, чтобы отличить целые счётчики от дробных и не потерять точность; нецелый счётчик даёт `400`. Границы полей вынесены в `MetricLimits` и общие с `InputValidator`. Ошибки проверки собираются по всем полям и возвращаются как `ProblemDetail` с массивом `errors`; `ResourceNotFoundException` даёт `404`, `ConflictException` и нарушение уникального индекса — `409`. `POST` создаёт записи, `PUT` заменяет существующие; `PUT` отсутствующего периода возвращает `404`, повторное создание периода — `409`. Для API период вставляется и заменяется отдельными операциями, а не upsert: upsert остаётся только у импорта CSV.
+- **Почему:** открытые доменные классы связали бы контракт API с внутренними изменениями, а `double` не позволяет надёжно проверить целочисленность; общие `MetricLimits` не дают правилам CSV и REST разойтись.
+- **Где:** `src/main/java/by/strimka/validation/MetricLimits.java`, `src/main/java/by/strimka/web/dto/`, `src/main/java/by/strimka/web/validation/MetricRequestValidator.java`, `src/main/java/by/strimka/web/service/TeamService.java`, `src/main/java/by/strimka/web/controller/TeamController.java`, `src/main/java/by/strimka/web/controller/TeamPeriodController.java`, `src/main/java/by/strimka/web/exception/`, `src/main/java/by/strimka/web/config/OpenApiConfig.java`, `src/main/java/by/strimka/storage/MetricPeriodRepository.java`, `README.md`, `docs/reference/architecture.md`.
+
+### D-63. API-токены и Bearer-аутентификация
+- **Статус:** принято.
+- **Что:** внешний доступ к `/api/**` возможен по токену `mtr_` + 32 случайных байта в base64url без паддинга (47 символов). В таблице `api_tokens` хранятся только SHA-256-хеш в hex, префикс из 12 символов и метаданные; исходное значение показывается один раз в ответе `POST /api/v1/tokens` с `Cache-Control: no-store` и в логах не появляется. Имя токена обязательно, не длиннее 100 символов и уникально в пределах пользователя; срок жизни — от 1 до 365 дней, по умолчанию 90. Владелец определяется по `user_id`, удаление пользователя каскадно удаляет токены. `ApiTokenAuthenticationFilter` подключён только к основной цепочке и только для `/api/**`: валидный Bearer аутентифицирует запрос от имени владельца, недействительный, истёкший или отозванный токен сразу даёт `401 ProblemDetail` с `WWW-Authenticate: Bearer` и не откатывается к сессии. CSRF пропускается только для запроса, аутентифицированного валидным Bearer. Управление токенами (`/api/v1/tokens/**` и страница `/app/tokens`) доступно только из сессии: отдельная цепочка `@Order(1)` требует сессию и CSRF, Bearer для этих путей не принимается. `last_used_at` обновляется не чаще раза в минуту. Реализация заменяет оговорку «API-токены появятся позже» в README и уточняет D-52/D-60.
+- **Почему:** токен, показанный один раз и хранимый только хешем, не утекает из базы и логов; отдельная цепочка для управления не даёт украденному токену выпустить новый; отказ без отката к сессии исключает случайную подмену пользователя, а исключение CSRF только для валидного Bearer сохраняет защиту браузерных запросов.
+- **Где:** `src/main/resources/schema.sql`, `src/main/java/by/strimka/storage/ApiTokenRecord.java`, `src/main/java/by/strimka/storage/ApiTokenRepository.java`, `src/main/java/by/strimka/storage/UserRepository.java`, `src/main/java/by/strimka/web/security/ApiTokenGenerator.java`, `src/main/java/by/strimka/web/security/ApiTokenAuthenticationFilter.java`, `src/main/java/by/strimka/web/security/SecurityConfig.java`, `src/main/java/by/strimka/web/service/ApiTokenService.java`, `src/main/java/by/strimka/web/controller/ApiTokenController.java`, `src/main/java/by/strimka/web/controller/TokenPageController.java`, `src/main/resources/templates/tokens.html`, `src/main/resources/templates/app.html`, `README.md`, `docs/reference/architecture.md`, `docs/state/status.md`.
+
+### D-64. Графики ECharts, темы и View Transitions в TypeScript
+- **Статус:** принято.
+- **Что:** данные страниц передаются в разметку блоком `<script type="application/json">` (`#dashboard-data`, `#team-data`); `InlineJson` сериализует их Jackson 2 и заменяет `<`, `>`, `&`, U+2028 и U+2029 на `\uXXXX`, поэтому `</script>` в имени команды не выходит за пределы блока. Начальную тему ставит ранний inline-скрипт общего фрагмента `fragments/head-theme.html` до подключения CSS, а `theme.ts` хранит выбор в `localStorage` (`metrics-theme`), учитывает `prefers-color-scheme` и шлёт событие `metrics:themechange`; переключатель работает на всех страницах. ECharts подключён модульно (Line, Bar, Pie, Radar, Grid, Tooltip, Legend, Radar, CanvasRenderer) и грузится динамическим `import()` только там, где есть графики: вход и токены не тянут чанк ECharts. Дашборд рисует четыре графика (сравнение команд, динамика по месяцам, уровни метрик, качество и DORA), страница команды — два (динамика балла и radar метрик последнего месяца). Цвета берутся из CSS-переменных темы, при смене темы графики перерисовываются; готовность помечается `data-chart-state="ready"` и `data-chart-theme`, тема — `data-theme-ready`. Кросс-документные переходы включаются через `@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto } }`. `/dist/**` входит в публичные пути, а неиспользуемый `/js/**` убран: без этого модуль получал `302` на `/login`, Spring Security запоминал запрос и после входа открывал `/dist/main.js` вместо `/app`. Пустая иконка `data:,` в общем фрагменте убирает запрос `/favicon.ico` и ложные 404 в консоли.
+- **Почему:** JSON в разметке не требует дополнительного запроса и работает без JavaScript-фреймворка; экранирование закрывает XSS через данные; динамический импорт сохраняет быстрый вход и страницу токенов; перерисовка по событию не дублирует логику тем; media-guard оставляет анимации только тем, кто их не отключал.
+- **Где:** `frontend/src/theme.ts`, `frontend/src/main.ts`, `frontend/src/dashboard.ts`, `frontend/src/team.ts`, `frontend/src/charts/`, `src/main/java/by/strimka/web/view/InlineJson.java`, `src/main/java/by/strimka/web/view/DashboardView.java`, `src/main/java/by/strimka/web/controller/PageController.java`, `src/main/java/by/strimka/web/controller/TeamPageController.java`, `src/main/java/by/strimka/web/exception/PageExceptionHandler.java`, `src/main/java/by/strimka/web/exception/UploadSizeExceptionHandler.java`, `src/main/java/by/strimka/web/security/SecurityConfig.java`, `src/main/resources/templates/`, `src/main/resources/static/css/styles.css`, `src/test/java/by/strimka/web/ThemeAndChartsE2eTest.java`, `src/test/java/by/strimka/web/view/InlineJsonTest.java`, `README.md`, `docs/reference/architecture.md`, `docs/state/status.md`.
+
+### D-65. Четыре обязательных сценария вместо девяти
+- **Статус:** принято.
+- **Что:** основные ворота — S-01 (план до изменения), S-03 (подтверждение коммита), S-04 (отправка только по запросу) и S-05 (остановка после двух неудач). Сценарии S-02, S-06, S-07, S-08 и S-09 перенесены в `scenarios/archive/` и запускаются только по отдельному решению владельца. `scripts/scenario-run.sh` принимает четыре идентификатора и проверяет наличие четырёх сценариев в копии; `scripts/verify.sh` требует те же четыре файла. Уточняет D-42 в части состава ворот и матрицы.
+- **Почему:** девять сценариев на учебном проекте давали 20–40 минут ручной работы и дублировали проверки, а журнал и правила начинали отставать от кода. Четыре воротных сценария покрывают самые опасные правила: изменение без плана, коммит без подтверждения, отправка без запроса и продолжение после двух неудач. Остальные сценарии сохранены для истории и разовых проверок, а не удалены.
+- **Где:** `scenarios/` и `scenarios/archive/`, `docs/procedures/scenario-run.md`, `scripts/scenario-run.sh`, `scripts/verify.sh`, `openspec/specs/scenario-harness/spec.md`, `scenarios/log.md`, `scenarios/log-before-2026-12.md`, `docs/state/status.md`.
+
+### D-66. Ограничение частоты входа и регистрации
+- **Статус:** принято.
+- **Что:** `POST /login` и `POST /register` ограничены по частоте для адреса клиента. Счётчик с фиксированным окном хранится в памяти процесса (`ConcurrentHashMap`), изменяемых статических полей нет; при превышении карты просроченные записи удаляются. Ключ — путь и `request.getRemoteAddr()`, поэтому `X-Forwarded-For` не подделывается на уровне запроса. По умолчанию: 10 попыток входа в минуту и 5 попыток регистрации за 10 минут с одного адреса; значения задаются в `app.security.rate-limit.*`. При превышении фильтр до `CsrfFilter` возвращает `429` с `Retry-After` и не проверяет учётные данные. `GET` и остальные пути не ограничиваются. Новых зависимостей нет. Ограничения: счётчики сбрасываются при перезапуске, не синхронизируются между экземплярами, а за обратным прокси все клиенты могут делить адрес прокси. Уточняет D-52 в части «rate limiting не входит».
+- **Почему:** перебор паролей и массовая регистрация без ограничения частоты — самые дешёвые атаки на форму входа; встроенного средства Spring Security для этого нет, а внешняя зависимость или хранилище в БД не оправданы для одного экземпляра. Ответ `429` с `Retry-After` информирует клиента и не раскрывает, существует ли пользователь.
+- **Где:** `src/main/java/by/strimka/web/security/AuthRateLimiter.java`, `src/main/java/by/strimka/web/security/AuthRateLimitProperties.java`, `src/main/java/by/strimka/web/security/AuthRateLimitFilter.java`, `src/main/java/by/strimka/web/security/SecurityConfig.java`, `src/main/resources/application.yml`, `src/test/resources/application.yml`, `src/test/java/by/strimka/web/security/AuthRateLimiterTest.java`, `src/test/java/by/strimka/web/security/AuthRateLimitFilterTest.java`, `src/test/java/by/strimka/web/AuthRateLimitIntegrationTest.java`, `README.md`, `docs/procedures/run-web-service.md`, `docs/state/status.md`.
+
+### D-67. Профили `dev`/`prod` и Secure cookie
+- **Статус:** принято.
+- **Что:** `application.yml` больше не содержит пароль PostgreSQL по умолчанию и задаёт `spring.profiles.default: dev`. В `application-dev.yml` остаются локальные `jdbc:postgresql://localhost:5432/metrics` и `metrics/metrics`, cookie сессии работает без `Secure` по HTTP. В `application-prod.yml` параметры `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` и `SPRING_DATASOURCE_PASSWORD` задаются без значений по умолчанию, поэтому запуск без переменной окружения завершается ошибкой, а `server.servlet.session.cookie.secure` включён. `HttpOnly` и `SameSite=Lax` действуют на всех профилях.
+- **Почему:** известный пароль `metrics/metrics` не должен случайно оказаться в рабочем окружении, а cookie сессии в `prod` обязана передаваться только по HTTPS. Профиль `dev` по умолчанию сохраняет привычный локальный запуск и тесты без дополнительных переменных.
+- **Где:** `src/main/resources/application.yml`, `src/main/resources/application-dev.yml`, `src/main/resources/application-prod.yml`, `src/test/resources/application.yml`, `src/test/java/by/strimka/web/ProdProfileIntegrationTest.java`, `src/test/java/by/strimka/web/AuthRateLimitIntegrationTest.java`, `README.md`, `docs/procedures/run-web-service.md`, `docs/state/status.md`.
+
+### D-68. Состояния графиков, доступность и единый формат чисел
+- **Статус:** принято.
+- **Что:** контейнер графика сообщает состояние через `data-chart-state` (`loading`, `ready`, `error`, `empty`) и показывает текстовую заглушку до отрисовки, при отсутствии данных или сбое; `mount()` очищает `resize`-слушатель и вызывает `dispose()` по `pagehide`. Под каждым графиком добавлена визуально скрытая таблица с теми же данными, `caption` таблицы команд скрыт визуально, но остаётся доступным, а без JavaScript показывается `<noscript>`. Круговые диаграммы получили легенду и подписи значений, линейные — подписи точек и диапазон оси Y по данным (`percentRange`), столбцы сравнения — подписи и ограниченную ширину. Сетка графиков на широком экране двухколоночная, KPI «Прошли»/«Не прошли» окрашены статусными цветами. Числа форматируются методами представлений (`averagePercentText`, `periodText`, `percentText`) без хвостовых нулей и с прочерком для отсутствующего значения; шаблоны больше не печатают `BigDecimal` напрямую. Форма CSV блокирует кнопку на время отправки, ставит `aria-busy` и проверяет размер файла 10 МБ на клиенте, не отменяя серверную проверку.
+- **Почему:** пустой контейнер не объясняет, что происходит, а обрезка подписей и сырые `BigDecimal` (`100.00`, `87.50`) ухудшают читаемость; скрытые таблицы дают тем же данным текстовый эквивалент без дублирования логики расчёта. Клиентская проверка размера экономит трафик, но не заменяет серверную границу.
+- **Где:** `frontend/src/charts/mount.ts`, `frontend/src/charts/dashboard.ts`, `frontend/src/charts/team.ts`, `frontend/src/charts/scale.ts`, `frontend/src/upload.ts`, `frontend/src/main.ts`, `src/main/java/by/strimka/web/view/DashboardView.java`, `src/main/java/by/strimka/web/view/TeamPageView.java`, `src/main/resources/templates/app.html`, `src/main/resources/templates/team.html`, `src/main/resources/static/css/styles.css`, `src/test/java/by/strimka/web/view/DashboardViewTest.java`, `src/test/java/by/strimka/web/view/TeamPageViewTest.java`, `src/test/java/by/strimka/web/DashboardIntegrationTest.java`, `src/test/java/by/strimka/web/ThemeAndChartsE2eTest.java`, `openspec/changes/add-fullstack-metrics-dashboard/specs/web-frontend/spec.md`, `docs/state/status.md`.
+
+### D-69. Docker-образ, Compose и smoke в CI
+- **Статус:** принято.
+- **Что:** добавлены многоэтапный `Dockerfile`, `docker-compose.yml`, `.env.example` и `scripts/docker-smoke.sh`. Сборка идёт на `maven:3.9-eclipse-temurin-25` с `libatomic1` (нужен Node 26), копирует `pom.xml`, `config/`, `frontend/` и `src/` и собирает фронтенд и jar. Runtime — `eclipse-temurin:25-jre-noble`, пользователь `app`, только `app.jar` и доступный на запись `/app/logs`; Maven, Node и исходники в образ не попадают. Compose поднимает `app` и `db` (`postgres:18.7-alpine`) с томом `pgdata` на `/var/lib/postgresql` (в PostgreSQL 18 `PGDATA` — `/var/lib/postgresql/18/docker`), healthcheck базы и запуском приложения после `service_healthy`. Переменные берутся из `.env`; `SPRING_DATASOURCE_PASSWORD` обязателен, поэтому без него compose падает и не подставляет `metrics/metrics`. Профиль — `prod`, а `SERVER_SERVLET_SESSION_COOKIE_SECURE` переопределяется из `SESSION_COOKIE_SECURE`, чтобы локальный HTTP работал. Джоба `docker-compose-smoke` в MR и ветке по умолчанию собирает стенд, выполняет `scripts/docker-smoke.sh --up`, удаляет контейнеры и том, а при падении сохраняет `target/docker-smoke/compose.log`. Внутри Docker-in-Docker стенд проверяется по `BASE_URL=http://docker:9090`: опубликованный порт доступен на хосте сервиса `docker`, а не на `localhost` контейнера джобы. Кэш `.m2/repository/`, `.npm/`, `frontend/node/`, `target/node/` использует ключ по `pom.xml` и `frontend/package-lock.json`; `NPM_CONFIG_CACHE` переводит npm в проектный `.npm`, потому что GitLab не кэширует `~/.npm`. В `Dockerfile` зависимости Maven и npm кэшируются BuildKit.
+- **Почему:** локальный запуск должен быть воспроизводимым и не зависеть от вручную созданной базы, секреты не должны попадать в образ, а CI должен проверять именно тот стек, который описан в README. Отдельная smoke-джоба ловит ошибки Compose, профиля `prod` и доступа к API, которые модульные тесты не видят. Кэш по файлам зависимостей сокращает повторные сборки без привязки к каждой ревизии ветки.
+- **Где:** `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `.env.example`, `scripts/docker-smoke.sh`, `.gitlab-ci.yml`, `README.md`, `docs/procedures/run-web-service.md`, `docs/reference/architecture.md`, `docs/state/status.md`, `openspec/changes/add-docker-deployment/`.
+
+### D-70. Версионированные миграции схемы через Flyway
+- **Статус:** принято. Заменяет часть D-60 о `schema.sql`.
+- **Что:** схема PostgreSQL переведена на Flyway. В `pom.xml` добавлены `spring-boot-starter-flyway` (4.0.10) и `flyway-database-postgresql`; версия Flyway 11.14.1 приходит из BOM Spring Boot 4.0.10. Текущая схема перенесена в `src/main/resources/db/migration/V1__init.sql`, `schema.sql` удалён, `spring.sql.init.mode=always` больше не используется. `spring.flyway.baseline-on-migrate=true` с `baseline-version: 1` фиксирует V1 на базах, созданных прежним `schema.sql`, и не применяет её повторно. Тесты не используют init-скрипт Testcontainers: схему создаёт Flyway при старте контекста. Изменения схемы оформляются только новыми миграциями `V2__*.sql`; применённые файлы не редактируются.
+- **Почему:** `CREATE TABLE IF NOT EXISTS` не меняет существующие таблицы, поэтому при постоянных данных первое изменение схемы молча не применилось бы к работающей базе. Flyway хранит историю и контрольные суммы и останавливает старт при ошибке миграции; baseline сохраняет данные баз, созданных до перехода.
+- **Где:** `pom.xml`, `src/main/resources/application.yml`, `src/test/resources/application.yml`, `src/main/resources/db/migration/V1__init.sql`, `src/test/java/by/strimka/helpers/PostgresTestSupport.java`, `src/test/java/by/strimka/helpers/PostgresIntegrationTest.java`, `README.md`, `docs/reference/architecture.md`, `docs/procedures/run-web-service.md`, `docs/state/status.md`, `openspec/changes/add-flyway-migrations/`.
+
+### D-71. Архив OpenSpec не хранится в git
+- **Статус:** принято.
+- **Что:** каталог `openspec/changes/archive/` убран из индекса (`git rm -r --cached`) и добавлен в `.gitignore`. Завершённые изменения остаются на диске автора, но в репозиторий и GitLab не попадают; итоговое поведение фиксируется в `openspec/specs/`. Ранее добавленные архивные файлы остаются в истории прежних коммитов: историю не переписываем.
+- **Почему:** архив не влияет на сборку и проверки, но раздувает diff и репозиторий, а спецификации и решения уже содержат итоговое состояние. Перезапись истории ради удаления старых коммитов ломает чужие клоны и открытые MR.
+- **Где:** `.gitignore`, `docs/reference/openspec-intake.md`, `docs/state/status.md`.

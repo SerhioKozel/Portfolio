@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -14,6 +16,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import by.strimka.helpers.PostgresIntegrationTest;
+import by.strimka.helpers.SecurityMvcConfig;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
@@ -31,7 +36,8 @@ import org.springframework.test.web.servlet.MvcResult;
 @Tag("integration")
 @SpringBootTest
 @AutoConfigureMockMvc
-class ReportApiIntegrationTest {
+@Import(SecurityMvcConfig.class)
+class ReportApiIntegrationTest extends PostgresIntegrationTest {
 
     // Строка с запятой в числе: ошибка строки, команда Broken исключается.
     private static final String BROKEN_ROW = "9;2026;Broken;Тест;BestEfforts;5;100;30;200,5;1000;50;40;1;30";
@@ -45,7 +51,7 @@ class ReportApiIntegrationTest {
     @DisplayName("Корректный CSV возвращает 200 и полный отчёт")
     void create_returnsFullReport() {
         assertTimeoutPreemptively(HANG_GUARD, () -> mockMvc
-                .perform(multipart("/api/v1/reports").file(csvFile(csv(VALID_ROW))))
+                .perform(multipart("/api/v1/reports").file(csvFile(csv(VALID_ROW))).with(csrf()).with(user("tester")))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.report.entries[0].team.name").value("Payments"))
@@ -57,7 +63,8 @@ class ReportApiIntegrationTest {
     @DisplayName("Ошибка одной команды возвращает 200 с частичным отчётом")
     void create_returnsPartialReport() {
         assertTimeoutPreemptively(HANG_GUARD, () -> mockMvc
-                .perform(multipart("/api/v1/reports").file(csvFile(csv(BROKEN_ROW, VALID_ROW))))
+                .perform(multipart("/api/v1/reports")
+                        .file(csvFile(csv(BROKEN_ROW, VALID_ROW))).with(csrf()).with(user("tester")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.report.entries.length()").value(1))
                 .andExpect(jsonPath("$.report.entries[0].team.name").value("Payments"))
@@ -69,7 +76,7 @@ class ReportApiIntegrationTest {
     @DisplayName("Отсутствие части file возвращает 400 в формате problem+json")
     void create_returnsBadRequest_whenFilePartMissing() {
         assertTimeoutPreemptively(HANG_GUARD, () -> mockMvc
-                .perform(multipart("/api/v1/reports"))
+                .perform(multipart("/api/v1/reports").with(csrf()).with(user("tester")))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.errors[0].message").value("часть file обязательна")));
@@ -80,7 +87,8 @@ class ReportApiIntegrationTest {
     void create_returnsBadRequest_forEmptyFile() {
         assertTimeoutPreemptively(HANG_GUARD, () -> mockMvc
                 .perform(multipart("/api/v1/reports")
-                        .file(new MockMultipartFile("file", "empty.csv", "text/csv", new byte[0])))
+                        .file(new MockMultipartFile("file", "empty.csv", "text/csv", new byte[0]))
+                        .with(csrf()).with(user("tester")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.report").doesNotExist())
                 .andExpect(jsonPath("$.errors[0].message").value("файл пуст")));
@@ -91,7 +99,7 @@ class ReportApiIntegrationTest {
     void create_returnsBadRequest_forBrokenEncoding() {
         assertTimeoutPreemptively(HANG_GUARD, () -> mockMvc
                 .perform(multipart("/api/v1/reports").file(new MockMultipartFile("file", "bad.csv",
-                        "text/csv", new byte[] {(byte) 0xFF, 0x41})))
+                        "text/csv", new byte[] {(byte) 0xFF, 0x41})).with(csrf()).with(user("tester")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].message").value("файл не в кодировке UTF-8")));
     }
@@ -100,7 +108,8 @@ class ReportApiIntegrationTest {
     @DisplayName("Неизвестная колонка возвращает 400")
     void create_returnsBadRequest_forUnknownColumn() {
         assertTimeoutPreemptively(HANG_GUARD, () -> mockMvc
-                .perform(multipart("/api/v1/reports").file(csvFile("month;year;oops\n9;2026;x\n")))
+                .perform(multipart("/api/v1/reports")
+                        .file(csvFile("month;year;oops\n9;2026;x\n")).with(csrf()).with(user("tester")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].message").value("неизвестная колонка «oops»")));
     }
@@ -109,7 +118,7 @@ class ReportApiIntegrationTest {
     @DisplayName("Когда нет оцениваемых команд, возвращается 400")
     void create_returnsBadRequest_whenNoTeamCanBeEvaluated() {
         assertTimeoutPreemptively(HANG_GUARD, () -> mockMvc
-                .perform(multipart("/api/v1/reports").file(csvFile(csv(BROKEN_ROW))))
+                .perform(multipart("/api/v1/reports").file(csvFile(csv(BROKEN_ROW))).with(csrf()).with(user("tester")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.report").doesNotExist()));
     }
@@ -118,7 +127,8 @@ class ReportApiIntegrationTest {
     @DisplayName("Неверный Content-Type сохраняет стандартный код 415")
     void create_returnsUnsupportedMediaType_forJson() {
         assertTimeoutPreemptively(HANG_GUARD, () -> mockMvc
-                .perform(post("/api/v1/reports").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .perform(post("/api/v1/reports").with(csrf()).with(user("tester"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)));
     }

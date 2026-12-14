@@ -7,7 +7,8 @@ import java.io.InputStream;
 import org.springframework.stereotype.Service;
 
 /**
- * Расчёт отчёта для REST. Использует общий конвейер, чтобы результат совпадал с CLI.
+ * Расчёт отчёта для REST и веб-интерфейса. Использует общий конвейер, чтобы результат
+ * совпадал с CLI; сохранение данных выполняет {@link ReportImportService}.
  */
 @Service
 public class ReportService {
@@ -31,6 +32,7 @@ public class ReportService {
             throw new InvalidCsvDataException(rejected.errors());
         }
         ReportPipeline.Result.Calculated calculated = (ReportPipeline.Result.Calculated) result;
-        return new Calculation(calculated.report(), calculated.errors(), calculated.excludedTeams());
+        return new Calculation(calculated.report(), calculated.errors(), calculated.excludedTeams(),
+                calculated.records());
     }
 }

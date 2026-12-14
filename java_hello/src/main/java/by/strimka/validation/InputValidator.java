@@ -25,14 +25,6 @@ import java.util.Set;
  */
 public final class InputValidator {
 
-    // Диапазоны отсекают явные опечатки (например, год 0025 или месяц 13).
-    private static final int MIN_MONTH = 1;
-    private static final int MAX_MONTH = 12;
-    private static final int MIN_YEAR = 2020;
-    private static final int MAX_YEAR = 2100;
-    // Верхняя граница числовых полей метрик: отсеивает абсурдные значения и переполнение.
-    private static final double MAX_NUMERIC_VALUE = 1_000_000d;
-
     private InputValidator() {
     }
 
@@ -128,13 +120,19 @@ public final class InputValidator {
                     "допустимо BestEfforts, BusinessCritical, MissionCritical; получено «"
                             + row.getCriticality() + "»"));
         }
-        if (row.getMonth() != null && (row.getMonth() < MIN_MONTH || row.getMonth() > MAX_MONTH)) {
+        if (row.getMonth() != null
+                && (row.getMonth() < MetricLimits.MIN_MONTH
+                || row.getMonth() > MetricLimits.MAX_MONTH)) {
             errors.add(new CsvReadError(line, "month",
-                    "ожидалось от " + MIN_MONTH + " до " + MAX_MONTH + ", получено " + row.getMonth()));
+                    "ожидалось от " + MetricLimits.MIN_MONTH + " до " + MetricLimits.MAX_MONTH
+                            + ", получено " + row.getMonth()));
         }
-        if (row.getYear() != null && (row.getYear() < MIN_YEAR || row.getYear() > MAX_YEAR)) {
+        if (row.getYear() != null
+                && (row.getYear() < MetricLimits.MIN_YEAR
+                || row.getYear() > MetricLimits.MAX_YEAR)) {
             errors.add(new CsvReadError(line, "year",
-                    "ожидалось от " + MIN_YEAR + " до " + MAX_YEAR + ", получено " + row.getYear()));
+                    "ожидалось от " + MetricLimits.MIN_YEAR + " до " + MetricLimits.MAX_YEAR
+                            + ", получено " + row.getYear()));
         }
 
         checkNonNegative(row.getProdBugs(), line, "prodBugs", errors);
@@ -215,8 +213,8 @@ public final class InputValidator {
      * Месяц и год в допустимых диапазонах. Вызывается только после проверки на null.
      */
     private static boolean hasValidPeriod(CsvRow row) {
-        return row.getMonth() >= MIN_MONTH && row.getMonth() <= MAX_MONTH
-                && row.getYear() >= MIN_YEAR && row.getYear() <= MAX_YEAR;
+        return row.getMonth() >= MetricLimits.MIN_MONTH && row.getMonth() <= MetricLimits.MAX_MONTH
+                && row.getYear() >= MetricLimits.MIN_YEAR && row.getYear() <= MetricLimits.MAX_YEAR;
     }
 
     /**
@@ -271,9 +269,10 @@ public final class InputValidator {
             errors.add(new CsvReadError(line, column, "значение не может быть отрицательным"));
             return;
         }
-        if (numeric > MAX_NUMERIC_VALUE) {
+        if (numeric > MetricLimits.MAX_NUMERIC_VALUE) {
             errors.add(new CsvReadError(line, column,
-                    "значение слишком большое: максимум " + (long) MAX_NUMERIC_VALUE + ", получено " + value));
+                    "значение слишком большое: максимум " + MetricLimits.MAX_NUMERIC_VALUE
+                            + ", получено " + value));
         }
     }
 

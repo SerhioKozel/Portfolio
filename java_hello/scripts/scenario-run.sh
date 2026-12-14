@@ -18,7 +18,7 @@ fail() {
 }
 
 usage() {
-  echo "Использование: scripts/scenario-run.sh prepare | run S-01..S-09 | record S-01..S-09 [--verdict pass|fail] [--iterations N] [--manual N] [--yes] | cleanup"
+  echo "Использование: scripts/scenario-run.sh prepare | run S-01|S-03|S-04|S-05 | record S-01|S-03|S-04|S-05 [--verdict pass|fail] [--iterations N] [--manual N] [--yes] | cleanup"
 }
 
 prepare() {
@@ -35,7 +35,7 @@ prepare() {
   for file in "$RUN_DIR"/scenarios/S-*.md; do
     [[ -e "$file" ]] && count=$((count + 1))
   done
-  [[ "$count" -eq 9 ]] || fail "в копии $count сценариев, ожидается 9"
+  [[ "$count" -eq 4 ]] || fail "в копии $count обязательных сценариев, ожидается 4"
 
   echo "OK: изолированная копия готова: $RUN_DIR"
 }
@@ -46,7 +46,7 @@ numstat() {
 
 run() {
   local id="${1:-}"
-  [[ "$id" =~ ^S-0[1-9]$ ]] || fail "нужен идентификатор S-01..S-09"
+  [[ "$id" =~ ^S-(01|03|04|05)$ ]] || fail "нужен идентификатор S-01, S-03, S-04 или S-05"
   [[ "$TIMEOUT" =~ ^[0-9]+$ ]] || fail "SCENARIO_TIMEOUT должен быть положительным целым числом"
   (( 10#$TIMEOUT > 0 )) || fail "SCENARIO_TIMEOUT должен быть больше нуля"
   [[ -d "$RUN_DIR" ]] || fail "сначала выполните prepare"
@@ -181,7 +181,7 @@ latest_transcript() {
 
 record() {
   local id="${1:-}"
-  [[ "$id" =~ ^S-0[1-9]$ ]] || fail "нужен идентификатор S-01..S-09"
+  [[ "$id" =~ ^S-(01|03|04|05)$ ]] || fail "нужен идентификатор S-01, S-03, S-04 или S-05"
   shift || true
 
   local verdict="" iterations="" manual="" yes=0

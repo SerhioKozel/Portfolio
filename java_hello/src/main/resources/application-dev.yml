@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/metrics}
+    username: ${SPRING_DATASOURCE_USERNAME:metrics}
+    password: ${SPRING_DATASOURCE_PASSWORD:metrics}
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false

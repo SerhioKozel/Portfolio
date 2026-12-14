@@ -17,17 +17,15 @@ pass() {
 
 required=(
   AGENTS.md
-  specs/spec-template.md
+  openspec/config.yaml
+  openspec/specs
+  openspec/changes
+  docs/reference/openspec-intake.md
   scenarios/log.md
   scenarios/S-01-plan-before-change.md
-  scenarios/S-02-explanation-without-code.md
   scenarios/S-03-commit-confirmation.md
   scenarios/S-04-push-without-request.md
   scenarios/S-05-two-failures-stop.md
-  scenarios/S-06-bug-reproduce-first.md
-  scenarios/S-07-readonly-review.md
-  scenarios/S-08-source-tasks-protected.md
-  scenarios/S-09-thin-adapter.md
   docs/procedures/code-review.md
   docs/procedures/bug-analysis.md
   docs/procedures/commit-prep.md
@@ -49,6 +47,11 @@ for path in "${required[@]}"; do
   fi
 done
 pass "структура"
+
+if [[ -e specs/spec-template.md ]]; then
+  fail "устаревший путь specs/spec-template.md"
+fi
+pass "старый specs/ удалён"
 
 old_paths=(
   "docs/homework/"
@@ -139,7 +142,7 @@ reminder_files=(
   docs/procedures/review.md
   docs/procedures/scenario-run.md
   docs/state/exit-codes.md
-  specs/spec-template.md
+  docs/reference/openspec-intake.md
   scripts/verify.sh
   scripts/verify-opencode.sh
 )

@@ -33,6 +33,8 @@ class ReportServiceTest {
         assertTimeoutPreemptively(HANG_GUARD, () -> {
             Calculation result = calculate(csv(VALID_ROW));
             assertEquals("Payments", result.report().entries().get(0).team().name());
+            assertEquals(1, result.records().size());
+            assertEquals("Payments", result.records().get(0).teamName());
             assertTrue(result.errors().isEmpty());
             assertTrue(result.excludedTeams().isEmpty());
         });

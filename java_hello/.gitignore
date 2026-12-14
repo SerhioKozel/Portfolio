@@ -12,3 +12,18 @@ errors-actual.txt
 
 # Навыки OpenSpec генерируются командой `openspec update`
 .agents/skills/
+
+# Архив OpenSpec: локальная история, в репозиторий не передаётся
+openspec/changes/archive/
+
+# Локальные ревью коллег
+reviews/
+
+# Локальные данные, артефакты Playwright и сборка фронтенда
+data/
+test-results/
+playwright-report/
+frontend/node/
+frontend/node_modules/
+frontend/dist/
+.env

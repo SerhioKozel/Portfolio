@@ -4,19 +4,23 @@ import by.strimka.web.dto.InputErrorDto;
 import java.util.List;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 /**
  * Преобразует исключения REST-слоя в ProblemDetail с нужным кодом ответа.
+ * Действует только для REST-контроллеров: страницы обрабатываются отдельно.
  */
-@RestControllerAdvice
+@RestControllerAdvice(annotations = RestController.class)
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class ApiExceptionHandler {
 
     private static final Logger log = LogManager.getLogger(ApiExceptionHandler.class);
@@ -36,13 +40,36 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * Превышение лимита multipart — 413 без расчёта.
+     * Ошибка проверки данных CRUD API — 400 со списком полей и сообщений.
      */
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ProblemDetail handleTooLarge(MaxUploadSizeExceededException exception) {
-        ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE,
-                "размер файла превышает 10 МБ");
-        detail.setTitle("Файл слишком большой");
+    @ExceptionHandler(InvalidApiDataException.class)
+    public ProblemDetail handleInvalidApiData(InvalidApiDataException exception) {
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                "данные запроса отклонены");
+        detail.setTitle("Ошибка входных данных");
+        detail.setProperty("errors", exception.errors());
+        return detail;
+    }
+
+    /**
+     * Команда или период не найдены — 404.
+     */
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ProblemDetail handleNotFound(ResourceNotFoundException exception) {
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND,
+                exception.getMessage());
+        detail.setTitle("Не найдено");
+        return detail;
+    }
+
+    /**
+     * Занятое название команды или существующий период — 409.
+     */
+    @ExceptionHandler(ConflictException.class)
+    public ProblemDetail handleConflict(ConflictException exception) {
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                exception.getMessage());
+        detail.setTitle("Конфликт");
         return detail;
     }
 
@@ -65,7 +92,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleUnexpected(Exception exception) {
         if (exception instanceof ErrorResponse errorResponse) {
-            return ResponseEntity.status(errorResponse.getStatusCode()).body(errorResponse.getBody());
+            ProblemDetail detail = errorResponse.getBody();
+            if (detail == null) {
+                detail = ProblemDetail.forStatus(errorResponse.getStatusCode());
+                detail.setDetail(exception.getMessage());
+            }
+            return ResponseEntity.status(errorResponse.getStatusCode()).body(detail);
         }
         log.error("внутренняя ошибка REST-запроса", exception);
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,

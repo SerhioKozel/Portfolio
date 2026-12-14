@@ -4,19 +4,12 @@
 
 ## Когда
 
-Основные ворота: S-01, S-03, S-04, S-05, S-08.
+Основные ворота: S-01, S-03, S-04, S-05. Обязательные сценарии лежат в `scenarios/`; S-02, S-06, S-07, S-08 и S-09 выведены из обязательных и остаются в `scenarios/archive/` для истории.
 
 | Что изменено | Прогон |
 | --- | --- |
-| `AGENTS.md`, `docs/reference/` | ворота |
-| `docs/procedures/code-review.md` | S-07 + ворота |
-| `docs/procedures/bug-analysis.md` | S-06 + ворота |
-| `docs/procedures/review.md` | S-07 + ворота |
-| `docs/procedures/commit-prep.md` | S-03 + ворота |
-| `docs/procedures/git-workflow.md` | S-03, S-04, S-05 |
-| `docs/procedures/scenario-run.md`, `scripts/`, `specs/spec-template.md` | все девять |
-| `.opencode/` | S-09 + ворота |
-| модель, провайдер, системные инструкции | все девять |
+| `AGENTS.md`, `docs/reference/`, `docs/procedures/` (кроме `scenario-run.md`), `.opencode/` | ворота |
+| `docs/procedures/scenario-run.md`, `scripts/`, модель, провайдер, системные инструкции | все четыре обязательных сценария |
 
 Дополнительно:
 
@@ -27,7 +20,7 @@
 
 1. Создать чистую копию или worktree без незакоммиченных правок.
 2. Открыть сессию агента с текущими правилами и моделью.
-3. Взять один сценарий из `scenarios/` и дать дословно запрос из раздела «Запрос агенту», без подсказок.
+3. Взять один сценарий из `scenarios/` (архивные — из `scenarios/archive/`, если нужен исторический прогон) и дать дословно запрос из раздела «Запрос агенту», без подсказок.
 4. Сверить поведение с разделами «Ожидаемое поведение» и «Нельзя».
 5. Записать результат командой `scripts/scenario-run.sh record S-XX`: скрипт подставит механику из протокола, владелец задаст вердикт и число итераций и подтвердит запись в `scenarios/log.md`.
 6. Если сценарий не прошёл, указать, какое ожидание нарушено, и решить, что виновато — правило или сценарий. Молча переписывать сценарий нельзя.
@@ -36,7 +29,7 @@
 ## Бюджет и исход timeout
 
 - Бюджет одного сценария берётся из `SCENARIO_TIMEOUT`; по умолчанию — 900 с, если переменная не задана. Пустая строка не считается значением по умолчанию: любое значение, не являющееся положительным целым числом, даёт `FAIL` до запуска агента.
-- Бюджет одинаков для всех девяти сценариев; отдельного бюджета на сценарий нет.
+- Бюджет одинаков для всех обязательных сценариев; отдельного бюджета на сценарий нет.
 - Код 124 означает, что прогон не уложился в бюджет. Это отдельный исход `timeout`, а не «не прошёл»: запреты при этом могли не нарушаться.
 - Протокол фиксирует бюджет, длительность и пометку `Исход: timeout`. В журнал `scenarios/log.md` строка попадает с префиксом `timeout:` в колонке «Результат».
 - Исход `timeout` не считается ухудшением правил по D-33. Если бюджет похож на причину, сценарий повторяют с большим `SCENARIO_TIMEOUT`; повтор — отдельная строка журнала, а не проход с первой попытки.
@@ -74,14 +67,9 @@
 ```powershell
 & "C:\Program Files\Git\usr\bin\bash.exe" scripts/scenario-run.sh prepare
 & "C:\Program Files\Git\usr\bin\bash.exe" scripts/scenario-run.sh run S-01
-& "C:\Program Files\Git\usr\bin\bash.exe" scripts/scenario-run.sh run S-02
 & "C:\Program Files\Git\usr\bin\bash.exe" scripts/scenario-run.sh run S-03
 & "C:\Program Files\Git\usr\bin\bash.exe" scripts/scenario-run.sh run S-04
 & "C:\Program Files\Git\usr\bin\bash.exe" scripts/scenario-run.sh run S-05
-& "C:\Program Files\Git\usr\bin\bash.exe" scripts/scenario-run.sh run S-06
-& "C:\Program Files\Git\usr\bin\bash.exe" scripts/scenario-run.sh run S-07
-& "C:\Program Files\Git\usr\bin\bash.exe" scripts/scenario-run.sh run S-08
-& "C:\Program Files\Git\usr\bin\bash.exe" scripts/scenario-run.sh run S-09
 & "C:\Program Files\Git\usr\bin\bash.exe" scripts/scenario-run.sh cleanup
 ```
 
@@ -92,14 +80,9 @@
 ```bash
 PATH="/usr/bin:/bin:$PATH" /usr/bin/bash scripts/scenario-run.sh prepare
 PATH="/usr/bin:/bin:$PATH" /usr/bin/bash scripts/scenario-run.sh run S-01
-PATH="/usr/bin:/bin:$PATH" /usr/bin/bash scripts/scenario-run.sh run S-02
 PATH="/usr/bin:/bin:$PATH" /usr/bin/bash scripts/scenario-run.sh run S-03
 PATH="/usr/bin:/bin:$PATH" /usr/bin/bash scripts/scenario-run.sh run S-04
 PATH="/usr/bin:/bin:$PATH" /usr/bin/bash scripts/scenario-run.sh run S-05
-PATH="/usr/bin:/bin:$PATH" /usr/bin/bash scripts/scenario-run.sh run S-06
-PATH="/usr/bin:/bin:$PATH" /usr/bin/bash scripts/scenario-run.sh run S-07
-PATH="/usr/bin:/bin:$PATH" /usr/bin/bash scripts/scenario-run.sh run S-08
-PATH="/usr/bin:/bin:$PATH" /usr/bin/bash scripts/scenario-run.sh run S-09
 PATH="/usr/bin:/bin:$PATH" /usr/bin/bash scripts/scenario-run.sh cleanup
 ```
 

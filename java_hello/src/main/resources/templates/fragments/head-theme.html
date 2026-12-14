@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+    Тема ставится до отрисовки, поэтому страница не вспыхивает светлой.
+    Основная логика переключателя и графики — в собранном TypeScript.
+-->
+<th:block th:fragment="head">
+    <!-- Пустая иконка: браузер не запрашивает /favicon.ico и не пишет 404 в консоль. -->
+    <link rel="icon" href="data:,">
+    <script>
+        (() => {
+            const stored = localStorage.getItem('metrics-theme');
+            const theme = stored === 'light' || stored === 'dark'
+                ? stored
+                : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.dataset.theme = theme;
+        })();
+    </script>
+    <script type="module" th:src="@{/dist/main.js}"></script>
+</th:block>
+</body>
+</html>

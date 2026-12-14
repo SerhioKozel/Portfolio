@@ -3,7 +3,7 @@ package by.strimka.web.controller;
 import by.strimka.web.dto.ReportResponse;
 import by.strimka.web.exception.InvalidCsvDataException;
 import by.strimka.web.service.Calculation;
-import by.strimka.web.service.ReportService;
+import by.strimka.web.service.ReportImportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -28,17 +28,18 @@ import org.springframework.web.multipart.MultipartFile;
 @Tag(name = "Отчёты", description = "Расчёт метрик качества и DORA по CSV")
 public class ReportController {
 
-    private final ReportService service;
+    private final ReportImportService service;
 
     /**
-     * Создаёт контроллер с сервисом расчёта.
+     * Создаёт контроллер с сервисом импорта.
      */
-    public ReportController(ReportService service) {
+    public ReportController(ReportImportService service) {
         this.service = service;
     }
 
     /**
-     * Принимает CSV и возвращает отчёт. Частичный отчёт тоже приходит с кодом 200.
+     * Принимает CSV, возвращает отчёт и сохраняет принятые записи.
+     * Частичный отчёт тоже приходит с кодом 200.
      */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Рассчитать отчёт по CSV",
@@ -59,7 +60,7 @@ public class ReportController {
     })
     public ReportResponse create(@RequestPart("file") MultipartFile file) {
         try (InputStream stream = file.getInputStream()) {
-            Calculation calculation = service.calculate(stream);
+            Calculation calculation = service.importReport(stream);
             return ReportResponse.from(calculation);
         } catch (IOException exception) {
             throw InvalidCsvDataException.fileLevel("файл не читается");

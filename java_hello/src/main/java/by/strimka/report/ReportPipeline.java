@@ -34,7 +34,7 @@ public final class ReportPipeline {
          * Отчёт рассчитан (возможно частично), ошибки относятся к строкам.
          */
         record Calculated(QualityReport report, List<CsvReadError> errors,
-                          List<String> excludedTeams) implements Result {
+                          List<String> excludedTeams, List<PeriodRecord> records) implements Result {
 
             /**
              * Копирует списки, чтобы результат не менялся извне.
@@ -42,6 +42,7 @@ public final class ReportPipeline {
             public Calculated {
                 errors = List.copyOf(errors);
                 excludedTeams = List.copyOf(excludedTeams);
+                records = List.copyOf(records);
             }
         }
 
@@ -87,6 +88,6 @@ public final class ReportPipeline {
         List<PeriodRecord> records = validation.records();
         List<QualityEntry> entries = calculator.calculate(records);
         QualityReport report = ReportMapper.toReport(entries);
-        return new Result.Calculated(report, errors, validation.excludedTeams());
+        return new Result.Calculated(report, errors, validation.excludedTeams(), records);
     }
 }

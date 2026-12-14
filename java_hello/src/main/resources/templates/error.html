@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ошибка — калькулятор метрик</title>
+    <th:block th:replace="~{fragments/head-theme :: head}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body class="app">
+<header class="topbar">
+    <div class="topbar-inner">
+        <span class="brand">Калькулятор метрик</span>
+        <div class="topbar-user">
+            <a class="link-button" th:href="@{/app}">← На дашборд</a>
+        </div>
+    </div>
+</header>
+<main>
+    <section class="card">
+        <p class="eyebrow">Ошибка</p>
+        <h1 th:text="${status != null ? 'Код ' + status : 'Запрос не выполнен'}">404</h1>
+        <p th:text="${message != null ? message : 'Запрошенная страница не найдена.'}">
+            Запрошенная страница не найдена.
+        </p>
+        <a class="link-button" th:href="@{/app}">Вернуться на дашборд</a>
+    </section>
+</main>
+</body>
+</html>

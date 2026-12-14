@@ -22,6 +22,8 @@ workflow:
 variables:
   SECRET_DETECTION_ENABLED: 'true'
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  # npm frontend-maven-plugin наследует этот путь; кэш GitLab не умеет ~/.npm.
+  NPM_CONFIG_CACHE: "$CI_PROJECT_DIR/.npm"
 
 sast:
   stage: sast
@@ -66,10 +68,21 @@ checkstyle:
 .maven-test:
   stage: test
   image: maven:3.9-eclipse-temurin-25
+  # libatomic1 нужен встроенному Node 26 (frontend-maven-plugin): без него
+  # npm ci падает с кодом 127 до запуска тестов.
+  before_script:
+    - apt-get update -qq && apt-get install -y --no-install-recommends libatomic1
   cache:
-    key: "$CI_COMMIT_REF_SLUG"
+    # Ключ меняется вместе с зависимостями Maven и npm, а не с каждым коммитом.
+    key:
+      files:
+        - pom.xml
+        - frontend/package-lock.json
     paths:
       - .m2/repository/
+      - .npm/
+      - frontend/node/
+      - target/node/
   artifacts:
     when: always
     paths:
@@ -79,6 +92,15 @@ checkstyle:
     reports:
       junit: target/surefire-reports/TEST-*.xml
     expire_in: 1 week
+
+# Docker-in-Docker для Testcontainers: PostgreSQL и WebUiE2eTest поднимают
+# контейнер из тестов. TLS отключён только внутри служебной сети джобы.
+.testcontainers:
+  services:
+    - name: docker:29-dind
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
 
 # Быстрый фидбэк на push в ветку без MR. На default-ветке и в MR-пайплайне не запускаются:
 # там работает all-tests, и повторный прогон удвоил бы отчёт.
@@ -91,20 +113,54 @@ unit-tests:
     - mvn --batch-mode test -Dgroups=unit -Djacoco.skip=true
 
 integration-tests:
-  extends: .maven-test
+  extends:
+    - .maven-test
+    - .testcontainers
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
   script:
     - mvn --batch-mode test -Dgroups=integration -Djacoco.skip=true
 
-# Полный прогон на MR и в default-ветке: все теги (включая e2e), порог покрытия Jacoco, отчёт Allure.
+# Smoke docker-compose: собирает образ, поднимает app и PostgreSQL, проверяет
+# здоровье, вход, выпуск API-токена и Bearer-доступ. Стенд и том удаляются
+# в конце; при падении сохраняются логи контейнеров.
+docker-compose-smoke:
+  extends: .testcontainers
+  stage: test
+  image: docker:29
+  timeout: 30m
+  # Compose работает на демоне Docker-in-Docker, поэтому опубликованный порт
+  # доступен не на localhost джобы, а на хосте сервиса `docker`.
+  variables:
+    BASE_URL: "http://docker:9090"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - apk add --no-cache bash curl
+    - SMOKE_PASSWORD=$(openssl rand -hex 16)
+    - sed "s/change-me/$SMOKE_PASSWORD/g" .env.example > .env
+    - docker compose config --quiet
+  script:
+    - bash scripts/docker-smoke.sh --up
+  artifacts:
+    when: on_failure
+    paths:
+      - target/docker-smoke/
+    expire_in: 1 week
+
+# Полный прогон на MR и в default-ветке: все теги, порог покрытия Jacoco, отчёт Allure.
+# Браузерные WebUiE2eTest и ThemeAndChartsE2eTest вынесены в отдельную джобу playwright-e2e:
+# Chromium ставится только там, а all-tests не должен зависеть от кэша браузеров.
 all-tests:
-  extends: .maven-test
+  extends:
+    - .maven-test
+    - .testcontainers
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
-    - mvn --batch-mode test
+    - mvn --batch-mode test -Dtest='!WebUiE2eTest,!ThemeAndChartsE2eTest'
   artifacts:
     when: always
     paths:
@@ -116,6 +172,63 @@ all-tests:
       junit: target/surefire-reports/TEST-*.xml
     expire_in: 1 week
 
+# Мутационный анализ PIT: отдельная джоба, чтобы долгий прогон не смешивался
+# с покрытием all-tests. Пороги профиля mutation (90 % / 95 %) валят пайплайн.
+# Docker не нужен: в прогон входят только unit-тесты.
+mutation-tests:
+  extends: .maven-test
+  timeout: 30m
+  interruptible: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - mvn --batch-mode -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage
+  artifacts:
+    when: always
+    paths:
+      - target/pit-reports/
+    expire_in: 1 week
+
+# Браузерный e2e: Chromium скачивается Playwright и кэшируется между запусками.
+# libatomic1 нужен встроенному node Playwright: без него node падает с кодом 127
+# ещё до того, как install --with-deps успеет поставить системные библиотеки.
+playwright-e2e:
+  extends: .testcontainers
+  stage: test
+  image: maven:3.9-eclipse-temurin-25
+  cache:
+    key:
+      files:
+        - pom.xml
+        - frontend/package-lock.json
+      prefix: "playwright"
+    paths:
+      - .m2/repository/
+      - ~/.cache/ms-playwright/
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - apt-get update -qq && apt-get install -y --no-install-recommends libatomic1
+  script:
+    - mvn --batch-mode exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test -Dexec.args="install --with-deps chromium"
+    - mvn --batch-mode test -Dtest='WebUiE2eTest,ThemeAndChartsE2eTest' -Djacoco.skip=true
+  artifacts:
+    when: always
+    paths:
+      - target/surefire-reports/
+      - target/allure-results/
+      - test-results/
+      - playwright-report/
+      - logs/
+    reports:
+      junit: target/surefire-reports/TEST-*.xml
+    expire_in: 1 week
+
+# Отчёт Allure собирается после всего этапа test, а не сразу после all-tests:
+# dependencies (в отличие от needs) не обходит порядок этапов и качает только
+# результаты all-tests и playwright-e2e.
 allure-report:
   stage: report
   image: node:22
@@ -123,9 +236,9 @@ allure-report:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  needs:
-    - job: all-tests
-      artifacts: true
+  dependencies:
+    - all-tests
+    - playwright-e2e
   script:
     - npx --yes allure@3.33.0 generate target/allure-results
   artifacts:
@@ -134,17 +247,20 @@ allure-report:
       - allure-report/
     expire_in: 2 weeks
 
+# Публикация после этапа report: без needs ждём все тесты и отчёты, затем
+# складываем в public/ Allure, PIT, покрытие JaCoCo и Checkstyle.
 pages:
   stage: publish
-  needs:
-    - job: allure-report
-      artifacts: true
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: always
   script:
-    - mkdir -p public
+    - mkdir -p public/pit public/jacoco public/checkstyle
     - cp -r allure-report/. public/
+    - cp -r target/pit-reports/. public/pit/
+    - cp -r target/site/jacoco/. public/jacoco/
+    - cp target/checkstyle-result.xml public/checkstyle/
+    - if [ -d playwright-report ]; then mkdir -p public/playwright && cp -r playwright-report/. public/playwright/; fi
   artifacts:
     paths:
       - public

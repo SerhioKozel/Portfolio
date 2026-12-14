@@ -1,0 +1,24 @@
+# Секреты и артефакты не нужны внутри образа.
+target/
+.m2/
+.git/
+.gitlab-ci.yml
+.idea/
+.agents/
+data/
+logs/
+reviews/
+docs/
+openspec/
+scenarios/
+samples/
+public/
+allure-report/
+test-results/
+playwright-report/
+frontend/node/
+frontend/node_modules/
+frontend/dist/
+.env
+.env.*
+!.env.example
